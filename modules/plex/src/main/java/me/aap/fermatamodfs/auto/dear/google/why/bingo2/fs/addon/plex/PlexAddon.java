@@ -199,6 +199,6 @@ public class PlexAddon implements MediaLibAddon, SharedPreferenceStore,
 
 	@Override
 	public void onPreferenceChanged(PreferenceStore store, List<Pref<?>> prefs) {
-		if (prefs.contains(TOKEN) && (root != null)) root.reset();
+		if (prefs.contains(TOKEN) && (root != null)) root.resetServers();
 	}
 }

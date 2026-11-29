@@ -126,6 +126,11 @@ public class PlexMediaItem extends PlayableItemBase implements PlexItem {
 	}
 
 	@Override
+	public String getOrigId() {
+		return getId();
+	}
+
+	@Override
 	public boolean isVideo() {
 		return !"track".equals(type);
 	}

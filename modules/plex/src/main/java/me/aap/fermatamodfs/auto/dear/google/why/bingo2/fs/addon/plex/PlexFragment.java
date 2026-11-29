@@ -56,7 +56,7 @@ public class PlexFragment extends MediaLibFragment {
 		if (!addon.isSignedIn()) {
 			addon.signInWithBrowser(requireContext());
 		} else {
-			getRootItem().reset();
+			getRootItem().resetServers();
 			getAdapter().setParent(getRootItem());
 			reload();
 		}

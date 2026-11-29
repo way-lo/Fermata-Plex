@@ -75,7 +75,7 @@ public class PlexRootItem extends BrowsableItemBase implements PlexItem {
 	}
 
 	/** Called after sign-in / sign-out so the server list is fetched again. */
-	void reset() {
+	void resetServers() {
 		servers = null;
 		refresh();
 	}
