@@ -86,7 +86,10 @@ final class PlexApi {
 	static Pin createPin(String clientId) throws IOException {
 		JSONObject o = json(request("POST", PLEX_TV + "/api/v2/pins?strong=true", clientId, null,
 				CONNECT_TIMEOUT_MS * 2));
-		return new Pin(o.getLong("id"), o.getString("code"));
+		long id = o.optLong("id", -1);
+		String code = o.optString("code", "");
+		if ((id < 0) || code.isEmpty()) throw new IOException("Unexpected plex.tv PIN response");
+		return new Pin(id, code);
 	}
 
 	static String authUrl(String clientId, String code) {
