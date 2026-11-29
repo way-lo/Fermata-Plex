@@ -1,0 +1,47 @@
+name: Build Plex APK
+
+on:
+  push:
+    branches: [plex]
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: temurin
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools ndk;29.0.14206865 cmake;4.1.2'
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Build auto release APK (arm64)
+        env:
+          NO_GS: 'true'
+        run: |
+          chmod +x gradlew
+          export PATH="$ANDROID_SDK_ROOT/cmake/4.1.2/bin:$PATH"
+          ./gradlew :fermata:packageAutoReleaseUniversalApk \
+            -PABI=arm64-v8a -PAPP_ID_SFX=.plex -Pfree=true --stacktrace
+          mkdir -p dist
+          find fermata/build/outputs -name '*.apk' -exec cp {} dist/ \;
+          ls -la dist
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fermata-xtream-plex-arm64
+          path: dist/*.apk
+          if-no-files-found: error
+          retention-days: 30
