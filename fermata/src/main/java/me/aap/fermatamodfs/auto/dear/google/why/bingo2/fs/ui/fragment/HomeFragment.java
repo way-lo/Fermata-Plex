@@ -308,12 +308,13 @@ public class HomeFragment extends MainActivityFragment
 	}
 
 	private int mainMenuPriority(int id) {
-		if (id == R.id.tv_fragment) return 0;
-		if (id == R.id.radio_fragment) return 1;
-		if (id == R.id.web_browser_fragment) return 2;
-		if (id == R.id.youtube_fragment) return 3;
-		if (id == R.id.youtube_music_fragment) return 4;
-		if (id == R.id.youtube_kids_fragment) return 5;
+		if (id == R.id.plex_fragment) return 0;
+		if (id == R.id.tv_fragment) return 1;
+		if (id == R.id.radio_fragment) return 2;
+		if (id == R.id.web_browser_fragment) return 3;
+		if (id == R.id.youtube_fragment) return 4;
+		if (id == R.id.youtube_music_fragment) return 5;
+		if (id == R.id.youtube_kids_fragment) return 6;
 		return -1;
 	}
 
@@ -825,6 +826,7 @@ public class HomeFragment extends MainActivityFragment
 	}
 
 	private String[] voiceAliases(int id) {
+		if (id == R.id.plex_fragment) return new String[]{"plex"};
 		if (id == R.id.tv_fragment) return new String[]{"tv", "television"};
 		if (id == R.id.radio_fragment) return new String[]{"radio"};
 		if (id == R.id.youtube_fragment) return new String[]{"youtube", "you tube"};

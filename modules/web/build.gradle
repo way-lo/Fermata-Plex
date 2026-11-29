@@ -12,6 +12,7 @@ ext {
                     name : 'youtube',
                     icon : 'youtube',
                     class: 'me.aap.fermatamodfs.auto.dear.google.why.bingo2.fs.addon.web.yt.YoutubeAddon',
+                    enabled: false,
                     order: 3
             ],
             [
@@ -19,19 +20,20 @@ ext {
                     icon : 'youtube_music',
                     class: 'me.aap.fermatamodfs.auto.dear.google.why.bingo2.fs.addon.web.yt.YoutubeMusicAddon',
                     order: 4,
-                    enabled: true
+                    enabled: false
             ],
             [
                     name : 'youtube_kids',
                     icon : 'youtube_kids',
                     class: 'me.aap.fermatamodfs.auto.dear.google.why.bingo2.fs.addon.web.yt.YoutubeKidsAddon',
                     order: 5,
-                    enabled: true
+                    enabled: false
             ],
             [
                     name : 'web_browser',
                     icon : 'web',
                     class: 'me.aap.fermatamodfs.auto.dear.google.why.bingo2.fs.addon.web.WebBrowserAddon',
+                    enabled: false,
                     order: 6
             ]
     ]

@@ -34,7 +34,7 @@ jobs:
           chmod +x gradlew
           export PATH="$ANDROID_SDK_ROOT/cmake/4.1.2/bin:$PATH"
           ./gradlew :fermata:packageAutoReleaseUniversalApk \
-            -PABI=arm64-v8a -PAPP_ID_SFX=.plex -Pfree=true --stacktrace
+            -PABI=arm64-v8a -PAPP_ID_SFX=.plex -Pfree=true --continue
           mkdir -p dist
           find fermata/build/outputs -name '*.apk' -exec cp {} dist/ \;
           ls -la dist

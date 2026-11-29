@@ -37,6 +37,8 @@
     <string name="addons">Addons</string>
     <string name="addon_name_tv">TV</string>
     <string name="addon_name_radio">Radio</string>
+    <string name="addon_name_plex" translatable="false">Plex</string>
+    <string name="module_name_plex" translatable="false">Plex</string>
     <string name="radio_player_title">RADIO</string>
     <string name="radio_player_subtitle">Online music</string>
     <string name="addon_name_web_browser">Web browser</string>

@@ -13,7 +13,7 @@ ext {
                     name   : 'chat',
                     icon   : 'chat',
                     class  : 'me.aap.fermatamodfs.auto.dear.google.why.bingo2.fs.addon.chat.ChatAddon',
-                    enabled: true
+                    enabled: false
             ]
     ]
 }
