@@ -888,6 +888,15 @@ public class MainActivityDelegate extends ActivityDelegate
 		return true;
 	}
 
+	// Removed from the published source; stubbed so the free build compiles.
+	private boolean isBrowseFirstVideoUiActive(@Nullable ActivityFragment f) {
+		return false;
+	}
+
+	private boolean launchDashcamOnPhone(int id) {
+		return false;
+	}
+
 	public void openModule(int id) {
 		openModule(id, null);
 	}
