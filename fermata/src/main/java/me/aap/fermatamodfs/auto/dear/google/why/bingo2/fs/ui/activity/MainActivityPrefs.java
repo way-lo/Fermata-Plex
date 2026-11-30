@@ -53,6 +53,8 @@ public interface MainActivityPrefs
 	Pref<IntSupplier> MAIN_MENU_COLOR_RED = Pref.i("MAIN_MENU_COLOR_RED", 255);
 	Pref<IntSupplier> MAIN_MENU_COLOR_GREEN = Pref.i("MAIN_MENU_COLOR_GREEN", 255);
 	Pref<IntSupplier> MAIN_MENU_COLOR_BLUE = Pref.i("MAIN_MENU_COLOR_BLUE", 255);
+	Pref<IntSupplier> MAIN_MENU_HIGHLIGHT_COLOR = Pref.i("MAIN_MENU_HIGHLIGHT_COLOR", 0xFFE5A00D);
+	Pref<BooleanSupplier> MAIN_MENU_HIGHLIGHT_FILL = Pref.b("MAIN_MENU_HIGHLIGHT_FILL", true);
 	Pref<BooleanSupplier> GRID_VIEW = Pref.b("GRID_VIEW", false);
 	Pref<DoubleSupplier> P_SPLIT_PERCENT = Pref.f("P_SPLIT_PERCENT", 0.6f);
 	Pref<DoubleSupplier> L_SPLIT_PERCENT = Pref.f("L_SPLIT_PERCENT", 0.4f);
@@ -94,6 +96,8 @@ public interface MainActivityPrefs
 	Pref<IntSupplier> MAIN_MENU_COLOR_RED_AA = AUTO ? Pref.i("MAIN_MENU_COLOR_RED_AA", 255) : null;
 	Pref<IntSupplier> MAIN_MENU_COLOR_GREEN_AA = AUTO ? Pref.i("MAIN_MENU_COLOR_GREEN_AA", 255) : null;
 	Pref<IntSupplier> MAIN_MENU_COLOR_BLUE_AA = AUTO ? Pref.i("MAIN_MENU_COLOR_BLUE_AA", 255) : null;
+	Pref<IntSupplier> MAIN_MENU_HIGHLIGHT_COLOR_AA = AUTO ? Pref.i("MAIN_MENU_HIGHLIGHT_COLOR_AA", 0xFFE5A00D) : null;
+	Pref<BooleanSupplier> MAIN_MENU_HIGHLIGHT_FILL_AA = AUTO ? Pref.b("MAIN_MENU_HIGHLIGHT_FILL_AA", true) : null;
 	Pref<BooleanSupplier> GRID_VIEW_AA = AUTO ? Pref.b("GRID_VIEW_AA", false) : null;
 
 	static MainActivityPrefs get() {
@@ -215,6 +219,16 @@ public interface MainActivityPrefs
 	default float getTextIconSizePref(MainActivityDelegate a) {
 		if (AUTO && a.isCarActivity()) return getFloatPref(TEXT_ICON_SIZE_AA);
 		return getFloatPref(TEXT_ICON_SIZE);
+	}
+
+	default int getMainMenuHighlightColorPref(MainActivityDelegate a) {
+		if (AUTO && a.isCarActivity()) return getIntPref(MAIN_MENU_HIGHLIGHT_COLOR_AA) | 0xFF000000;
+		return getIntPref(MAIN_MENU_HIGHLIGHT_COLOR) | 0xFF000000;
+	}
+
+	default boolean getMainMenuHighlightFillPref(MainActivityDelegate a) {
+		if (AUTO && a.isCarActivity()) return getBooleanPref(MAIN_MENU_HIGHLIGHT_FILL_AA);
+		return getBooleanPref(MAIN_MENU_HIGHLIGHT_FILL);
 	}
 
 	default int getMainMenuColorPref(MainActivityDelegate a) {

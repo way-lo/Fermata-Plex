@@ -356,7 +356,8 @@ public class SettingsFragment extends MainActivityFragment
 					MainActivityPrefs.NAV_BAR_POS, MainActivityPrefs.NAV_BAR_SIZE,
 					MainActivityPrefs.TOOL_BAR_SIZE, MainActivityPrefs.CONTROL_PANEL_SIZE,
 					MainActivityPrefs.TEXT_ICON_SIZE, MainActivityPrefs.MAIN_MENU_COLOR_RED,
-					MainActivityPrefs.MAIN_MENU_COLOR_GREEN, MainActivityPrefs.MAIN_MENU_COLOR_BLUE);
+					MainActivityPrefs.MAIN_MENU_COLOR_GREEN, MainActivityPrefs.MAIN_MENU_COLOR_BLUE,
+					MainActivityPrefs.MAIN_MENU_HIGHLIGHT_COLOR, MainActivityPrefs.MAIN_MENU_HIGHLIGHT_FILL);
 		}
 
 		sub1.addBooleanPref(o -> {
@@ -759,7 +760,8 @@ public class SettingsFragment extends MainActivityFragment
 					MainActivityPrefs.NAV_BAR_SIZE_AA, MainActivityPrefs.TOOL_BAR_SIZE_AA,
 					MainActivityPrefs.CONTROL_PANEL_SIZE_AA, MainActivityPrefs.TEXT_ICON_SIZE_AA,
 					MainActivityPrefs.MAIN_MENU_COLOR_RED_AA, MainActivityPrefs.MAIN_MENU_COLOR_GREEN_AA,
-					MainActivityPrefs.MAIN_MENU_COLOR_BLUE_AA);
+					MainActivityPrefs.MAIN_MENU_COLOR_BLUE_AA, MainActivityPrefs.MAIN_MENU_HIGHLIGHT_COLOR_AA,
+					MainActivityPrefs.MAIN_MENU_HIGHLIGHT_FILL_AA);
 		}
 	}
 
@@ -771,7 +773,9 @@ public class SettingsFragment extends MainActivityFragment
 														Pref<DoubleSupplier> textIconSize,
 														Pref<IntSupplier> mainMenuRed,
 														Pref<IntSupplier> mainMenuGreen,
-														Pref<IntSupplier> mainMenuBlue) {
+														Pref<IntSupplier> mainMenuBlue,
+														Pref<IntSupplier> highlightColor,
+														Pref<BooleanSupplier> highlightFill) {
 		ps.addListPref(o -> {
 			o.store = a.getPrefs();
 			o.pref = theme;
@@ -851,8 +855,140 @@ public class SettingsFragment extends MainActivityFragment
 			o.csubtitle = mainMenuColorHex(a, mainMenuRed, mainMenuGreen, mainMenuBlue);
 			o.onClick = () -> showMainMenuColorPicker(a, mainMenuRed, mainMenuGreen, mainMenuBlue);
 		});
+		ps.addButton(o -> {
+			o.ctitle = "Selected tile highlight";
+			o.csubtitle = highlightLabel(a, highlightColor, highlightFill);
+			o.onClick = () -> showHighlightColorPicker(a, highlightColor, highlightFill);
+		});
 	}
 
+
+	private String highlightLabel(MainActivityDelegate a, Pref<IntSupplier> color,
+																Pref<BooleanSupplier> fill) {
+		String hex = String.format(Locale.US, "#%06X", a.getPrefs().getIntPref(color) & 0xFFFFFF);
+		return (a.getPrefs().getBooleanPref(fill) ? "Solid fill " : "Outline only ") + hex;
+	}
+
+	private void showHighlightColorPicker(MainActivityDelegate a, Pref<IntSupplier> colorPref,
+																				Pref<BooleanSupplier> fillPref) {
+		Context ctx = a.getContext();
+		float d = ctx.getResources().getDisplayMetrics().density;
+		int pad = (int) (16 * d);
+		LinearLayout root = new LinearLayout(ctx);
+		root.setOrientation(LinearLayout.VERTICAL);
+		root.setPadding(pad, pad, pad, 0);
+
+		LinearLayout previewRow = new LinearLayout(ctx);
+		previewRow.setGravity(android.view.Gravity.CENTER_VERTICAL);
+		TextView tile = new TextView(ctx);
+		tile.setText("Plex");
+		tile.setTextSize(16);
+		tile.setGravity(android.view.Gravity.CENTER);
+		GradientDrawable tileBg = new GradientDrawable();
+		tileBg.setCornerRadius(12 * d);
+		tile.setBackground(tileBg);
+		previewRow.addView(tile, new LinearLayout.LayoutParams((int) (110 * d), (int) (72 * d)));
+		TextView hex = new TextView(ctx);
+		hex.setTextSize(18);
+		hex.setPadding(pad, 0, 0, 0);
+		previewRow.addView(hex, new LinearLayout.LayoutParams(
+				ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+		root.addView(previewRow);
+
+		android.widget.CheckBox fill = new android.widget.CheckBox(ctx);
+		fill.setText("Solid fill (off = outline only)");
+		fill.setChecked(a.getPrefs().getBooleanPref(fillPref));
+		root.addView(fill);
+
+		me.aap.fermatamodfs.auto.dear.google.why.bingo2.fs.ui.view.ColorWheelView wheel =
+				new me.aap.fermatamodfs.auto.dear.google.why.bingo2.fs.ui.view.ColorWheelView(ctx);
+		wheel.setColor(a.getPrefs().getIntPref(colorPref) | 0xFF000000);
+		root.addView(wheel, new LinearLayout.LayoutParams(
+				ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+		TextView brightnessLabel = new TextView(ctx);
+		brightnessLabel.setText("Brightness");
+		root.addView(brightnessLabel);
+		SeekBar brightness = new SeekBar(ctx);
+		brightness.setMax(100);
+		brightness.setProgress(Math.round(wheel.getValue() * 100));
+		root.addView(brightness, new LinearLayout.LayoutParams(
+				ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+		Runnable update = () -> {
+			int c = a.getPrefs().getIntPref(colorPref) | 0xFF000000;
+			boolean solid = a.getPrefs().getBooleanPref(fillPref);
+			tileBg.setColor(solid ? c : Color.BLACK);
+			tileBg.setStroke((int) (3 * d), c);
+			tile.setTextColor(solid ? highlightTextColor(c) : Color.WHITE);
+			hex.setText(String.format(Locale.US, "#%06X", c & 0xFFFFFF));
+		};
+
+		wheel.setListener(c -> {
+			a.getPrefs().applyIntPref(colorPref, c);
+			update.run();
+		});
+		brightness.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+			@Override
+			public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
+				if (fromUser) wheel.setValue(progress / 100f);
+			}
+
+			@Override public void onStartTrackingTouch(SeekBar seekBar) {
+			}
+
+			@Override public void onStopTrackingTouch(SeekBar seekBar) {
+			}
+		});
+		fill.setOnCheckedChangeListener((b, checked) -> {
+			a.getPrefs().applyBooleanPref(fillPref, checked);
+			update.run();
+		});
+
+		TextView presetsLabel = new TextView(ctx);
+		presetsLabel.setText("Presets");
+		presetsLabel.setPadding(0, pad / 2, 0, pad / 4);
+		root.addView(presetsLabel);
+		LinearLayout presets = new LinearLayout(ctx);
+		int[] colors = {0xFFE5A00D, 0xFF66AAFF, 0xFFFFFFFF, 0xFFA11477, 0xFF2ECC71, 0xFFE53935};
+		int sw = (int) (36 * d);
+		for (int c : colors) {
+			View v = new View(ctx);
+			GradientDrawable bg = new GradientDrawable();
+			bg.setShape(GradientDrawable.OVAL);
+			bg.setColor(c);
+			bg.setStroke((int) d, Color.GRAY);
+			v.setBackground(bg);
+			v.setClickable(true);
+			v.setFocusable(true);
+			v.setOnClickListener(x -> {
+				a.getPrefs().applyIntPref(colorPref, c);
+				wheel.setColor(c);
+				brightness.setProgress(Math.round(wheel.getValue() * 100));
+				update.run();
+			});
+			LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(sw, sw);
+			lp.setMarginEnd(pad / 2);
+			presets.addView(v, lp);
+		}
+		root.addView(presets);
+		update.run();
+
+		android.widget.ScrollView scroll = new android.widget.ScrollView(ctx);
+		scroll.addView(root);
+
+		a.createDialogBuilder(ctx)
+				.setTitle("Selected tile highlight")
+				.setView(scroll)
+				.setPositiveButton("Done", null)
+				.show();
+	}
+
+	/** Black or white, whichever reads better on the given fill. */
+	public static int highlightTextColor(int fill) {
+		double lum = (0.299 * Color.red(fill) + 0.587 * Color.green(fill) + 0.114 * Color.blue(fill)) / 255;
+		return (lum > 0.6) ? Color.BLACK : Color.WHITE;
+	}
 
 	private void showMainMenuColorPicker(MainActivityDelegate a, Pref<IntSupplier> red,
 																			 Pref<IntSupplier> green, Pref<IntSupplier> blue) {

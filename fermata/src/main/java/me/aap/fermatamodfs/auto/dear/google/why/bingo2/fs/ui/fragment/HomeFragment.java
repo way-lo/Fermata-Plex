@@ -7,6 +7,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.res.Configuration;
+import android.content.res.ColorStateList;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
@@ -94,6 +95,8 @@ public class HomeFragment extends MainActivityFragment
 	private boolean dragMode;
 	private boolean orderChanged;
 	private int mainMenuColor = Color.WHITE;
+	private int highlightColor = 0xFFE5A00D;
+	private boolean highlightFill = true;
 	private boolean voiceListening;
 	private boolean voiceBlockedByMedia;
 	private boolean voiceManualListen;
@@ -132,6 +135,8 @@ public class HomeFragment extends MainActivityFragment
 			@Nullable Bundle savedInstanceState) {
 		Context context = requireContext();
 		mainMenuColor = getActivityDelegate().getPrefs().getMainMenuColorPref(getActivityDelegate());
+		highlightColor = getActivityDelegate().getPrefs().getMainMenuHighlightColorPref(getActivityDelegate());
+		highlightFill = getActivityDelegate().getPrefs().getMainMenuHighlightFillPref(getActivityDelegate());
 		LinearLayout root = new LinearLayout(context);
 		root.setOrientation(LinearLayout.VERTICAL);
 		TypedValue background = new TypedValue();
@@ -413,12 +418,18 @@ public class HomeFragment extends MainActivityFragment
 				prefs.contains(MainActivityPrefs.MAIN_MENU_COLOR_BLUE) ||
 				prefs.contains(MainActivityPrefs.MAIN_MENU_COLOR_RED_AA) ||
 				prefs.contains(MainActivityPrefs.MAIN_MENU_COLOR_GREEN_AA) ||
-				prefs.contains(MainActivityPrefs.MAIN_MENU_COLOR_BLUE_AA);
+				prefs.contains(MainActivityPrefs.MAIN_MENU_COLOR_BLUE_AA) ||
+				prefs.contains(MainActivityPrefs.MAIN_MENU_HIGHLIGHT_COLOR) ||
+				prefs.contains(MainActivityPrefs.MAIN_MENU_HIGHLIGHT_FILL) ||
+				prefs.contains(MainActivityPrefs.MAIN_MENU_HIGHLIGHT_COLOR_AA) ||
+				prefs.contains(MainActivityPrefs.MAIN_MENU_HIGHLIGHT_FILL_AA);
 	}
 
 	private void applyMainMenuColor() {
 		if (getContext() == null) return;
 		mainMenuColor = getActivityDelegate().getPrefs().getMainMenuColorPref(getActivityDelegate());
+		highlightColor = getActivityDelegate().getPrefs().getMainMenuHighlightColorPref(getActivityDelegate());
+		highlightFill = getActivityDelegate().getPrefs().getMainMenuHighlightFillPref(getActivityDelegate());
 		if (title != null) title.setTextColor(mainMenuColor);
 		if (temperature != null) {
 			temperature.setTextColor(mainMenuColor);
@@ -557,11 +568,9 @@ public class HomeFragment extends MainActivityFragment
 		void bind(HomeCard c) {
 			card.setTag(c);
 			card.setContentDescription(c.label);
-			updateHighlight();
 			image.setImageResource(c.icon);
-			image.setColorFilter(mainMenuColor);
 			text.setText(c.label);
-			text.setTextColor(mainMenuColor);
+			updateHighlight();
 		}
 
 		void setDragging(boolean dragging) {
@@ -572,8 +581,21 @@ public class HomeFragment extends MainActivityFragment
 
 		private void updateHighlight() {
 			boolean highlighted = dragging || card.hasFocus();
-			card.setStrokeColor(highlighted ? 0xFF66AAFF : mainMenuColor);
-			card.setStrokeWidth(dp(highlighted ? 3 : 1));
+			card.setRippleColor(ColorStateList.valueOf((highlightColor & 0x00FFFFFF) | 0x40000000));
+			if (highlighted && highlightFill) {
+				int fg = SettingsFragment.highlightTextColor(highlightColor);
+				card.setCardBackgroundColor(highlightColor);
+				card.setStrokeColor(highlightColor);
+				card.setStrokeWidth(dp(3));
+				image.setColorFilter(fg);
+				text.setTextColor(fg);
+			} else {
+				card.setCardBackgroundColor(isLiquidGlass(card.getContext()) ? 0x66152B46 : Color.BLACK);
+				card.setStrokeColor(highlighted ? highlightColor : mainMenuColor);
+				card.setStrokeWidth(dp(highlighted ? 3 : 1));
+				image.setColorFilter(mainMenuColor);
+				text.setTextColor(mainMenuColor);
+			}
 		}
 	}
 
