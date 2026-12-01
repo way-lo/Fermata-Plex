@@ -116,6 +116,7 @@ public class PlayFsHost extends ContextThemeWrapper implements FermataActivity {
 		fragments.execPendingActions();
 		d.onActivityResume();
 		applyInsets();
+		handler.postDelayed(this::focusFirstTile, 600);
 		Log.i("Fermata UI shown on car display ", display.getDisplayId());
 	}
 
@@ -173,12 +174,50 @@ public class PlayFsHost extends ContextThemeWrapper implements FermataActivity {
 
 	void onBackPressed() {
 		MainActivityDelegate d = delegate.peek();
-		if (d != null) d.onBackPressed();
+		if (d == null) return;
+		BodyLayout b = d.getBody();
+		if ((b != null) && b.isVideoMode()) {
+			// Back from full-screen video stops playback instead of leaving it running unseen.
+			try {
+				d.getMediaSessionCallback().onStop();
+			} catch (Exception ex) {
+				Log.e(ex, "Failed to stop playback");
+			}
+		}
+		d.onBackPressed();
+	}
+
+	/** Puts the knob focus on the first main-menu tile so it can be moved right away. */
+	void focusFirstTile() {
+		if (stopped || (root == null)) return;
+		View focused = root.findFocus();
+		if ((focused != null) && (focused.getParent() instanceof androidx.recyclerview.widget.RecyclerView)) {
+			return;
+		}
+		androidx.recyclerview.widget.RecyclerView list = findList(root);
+		View first = null;
+		if ((list != null) && (list.getChildCount() > 0)) first = list.getChildAt(0);
+		if (first == null) first = FocusFinder.getInstance().findNextFocus(root, null, View.FOCUS_DOWN);
+		if (first != null) first.requestFocusFromTouch();
+	}
+
+	@Nullable
+	private static androidx.recyclerview.widget.RecyclerView findList(View v) {
+		if ((v instanceof androidx.recyclerview.widget.RecyclerView r) && r.isShown()) return r;
+		if (v instanceof ViewGroup g) {
+			for (int i = 0, n = g.getChildCount(); i < n; i++) {
+				androidx.recyclerview.widget.RecyclerView r = findList(g.getChildAt(i));
+				if (r != null) return r;
+			}
+		}
+		return null;
 	}
 
 	void goHome() {
 		MainActivityDelegate d = delegate.peek();
-		if (d != null) d.showMainMenu();
+		if (d == null) return;
+		d.showMainMenu();
+		handler.postDelayed(this::focusFirstTile, 300);
 	}
 
 	void injectTouch(MotionEvent e) {

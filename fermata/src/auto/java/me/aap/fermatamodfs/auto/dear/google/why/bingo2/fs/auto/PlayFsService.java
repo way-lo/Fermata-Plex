@@ -151,10 +151,8 @@ public class PlayFsService extends CarAppService {
 		public void onStableAreaChanged(@NonNull Rect stableArea) {
 			SurfaceContainer c = sc;
 			if (c == null) return;
-			PlayFsHost h = PlayFsHost.getInstance();
-			if (h != null) h.setContentInsets(new Rect(stableArea.left, stableArea.top,
-					Math.max(0, c.getWidth() - stableArea.right),
-					Math.max(0, c.getHeight() - stableArea.bottom)));
+			// Intentionally not padding the UI: video should fill the whole car screen and
+			// Android Auto's buttons float on top of it.
 		}
 
 		private void showUi() {
