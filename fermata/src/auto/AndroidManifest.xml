@@ -84,6 +84,26 @@
             </intent-filter>
         </service>
 
+        <service
+            android:name="me.aap.fermatamodfs.auto.dear.google.why.bingo2.fs.auto.PlayFsService"
+            android:exported="true"
+            android:icon="@drawable/launcher"
+            android:label="@string/play_fs_service_name"
+            tools:ignore="ExportedService">
+            <intent-filter>
+                <action android:name="androidx.car.app.CarAppService" />
+                <category android:name="androidx.car.app.category.NAVIGATION" />
+            </intent-filter>
+        </service>
+
+        <activity
+            android:name="me.aap.fermatamodfs.auto.dear.google.why.bingo2.fs.auto.PlayFsActivity"
+            android:configChanges="colorMode|keyboard|keyboardHidden|locale|mcc|mnc|navigation|orientation|screenLayout|screenSize|smallestScreenSize|touchscreen|uiMode|density"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:resizeableActivity="true"
+            android:taskAffinity=".playfs" />
+
         <activity
             android:name="me.aap.fermatamodfs.auto.dear.google.why.bingo2.fs.auto.ProjectionActivity"
             android:excludeFromRecents="true"
