@@ -4,6 +4,11 @@ on:
   push:
     branches: [plex]
   workflow_dispatch:
+    inputs:
+      app_id_sfx:
+        description: 'Package name suffix (empty = original Fermata Xtream package)'
+        required: false
+        default: '.plex'
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -37,7 +42,7 @@ jobs:
           chmod +x gradlew
           export PATH="$ANDROID_SDK_ROOT/cmake/4.1.2/bin:$PATH"
           ./gradlew :fermata:packageAutoReleaseUniversalApk \
-            -PABI=arm64-v8a -PAPP_ID_SFX=.plex -Pfree=true --continue
+            -PABI=arm64-v8a -PAPP_ID_SFX=${{ github.event_name == 'workflow_dispatch' && inputs.app_id_sfx || '.plex' }} -Pfree=true --continue
           mkdir -p dist
           find fermata/build/outputs -name '*.apk' -exec cp {} dist/ \;
           ls -la dist
@@ -50,13 +55,13 @@ jobs:
           unzip -o -q "$apk" 'classes*.dex' -d dexcheck
           grep -l -a "PlexAddon" dexcheck/*.dex
           grep -c -a "plex.tv/api/v2/pins" dexcheck/*.dex || true
-          mv "$apk" "dist/fermata-xtream-plex-arm64-${GITHUB_SHA::7}.apk"
+          sfx="${{ github.event_name == 'workflow_dispatch' && inputs.app_id_sfx || '.plex' }}"; tag=$([ -z "$sfx" ] && echo "-origpkg" || echo ""); mv "$apk" "dist/fermata-xtream-plex-arm64-${GITHUB_SHA::7}${tag}.apk"
           ls -la dist
 
       - name: Publish release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: plex-build-${{ github.run_number }}
+          tag_name: plex-build-${{ github.run_number }}${{ (github.event_name == 'workflow_dispatch' && inputs.app_id_sfx == '') && '-origpkg' || '' }}
           name: Fermata Xtream Plex build ${{ github.run_number }}
           target_commitish: ${{ github.sha }}
           prerelease: true
