@@ -39,6 +39,7 @@ import androidx.car.app.model.ActionStrip;
 import androidx.car.app.model.CarIcon;
 import androidx.car.app.model.Template;
 import androidx.car.app.navigation.model.NavigationTemplate;
+import androidx.activity.OnBackPressedCallback;
 import androidx.car.app.validation.HostValidator;
 import androidx.lifecycle.DefaultLifecycleObserver;
 import androidx.lifecycle.LifecycleOwner;
@@ -92,11 +93,24 @@ public class PlayFsService extends CarAppService {
 		private Cancellable dragUp;
 		@Nullable
 		private Cancellable launchCheck;
+		/** Set once a touchscreen tap arrives; until then input is treated as knob/touchpad. */
+		private boolean touchSeen;
+		private boolean panMode;
+		private long lastKnobKey;
 
 		PlayScreen(@NonNull CarContext ctx) {
 			super(ctx);
 			ctx.getCarService(AppManager.class).setSurfaceCallback(this);
 			getLifecycle().addObserver(this);
+			ctx.getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
+				@Override
+				public void handleOnBackPressed() {
+					PlayFsActivity a = PlayFsActivity.getInstance();
+					debug("Back");
+					if ((a == null) || a.isAtHome()) getCarContext().finishCarApp();
+					else a.onBackPressed();
+				}
+			});
 			Log.i("PlayScreen created. Car API level: ", ctx.getCarAppApiLevel());
 		}
 
@@ -246,6 +260,8 @@ public class PlayFsService extends CarAppService {
 		public void onClick(float x, float y) {
 			PlayFsActivity a = PlayFsActivity.getInstance();
 			if (a == null) return;
+			touchSeen = true;
+			debug(String.format(java.util.Locale.US, "Tap %.0f, %.0f", x, y));
 			endDrag();
 			long t = uptimeMillis();
 			a.injectTouch(touch(t, t, ACTION_DOWN, x, y));
@@ -257,6 +273,22 @@ public class PlayFsService extends CarAppService {
 			PlayFsActivity a = PlayFsActivity.getInstance();
 			SurfaceContainer c = sc;
 			if ((a == null) || (c == null)) return;
+			debug(String.format(java.util.Locale.US, "Scroll dx=%.1f dy=%.1f%s", distanceX, distanceY,
+					touchSeen ? " (touch)" : " (knob)"));
+
+			if (!touchSeen) {
+				// Knob nudge in pan mode: move focus in that direction instead of dragging.
+				long now = uptimeMillis();
+				if (now - lastKnobKey < 150) return;
+				lastKnobKey = now;
+				if (Math.abs(distanceX) > Math.abs(distanceY)) {
+					key((distanceX > 0) ? KeyEvent.KEYCODE_DPAD_RIGHT : KeyEvent.KEYCODE_DPAD_LEFT);
+				} else if (distanceY != 0) {
+					key((distanceY > 0) ? KeyEvent.KEYCODE_DPAD_DOWN : KeyEvent.KEYCODE_DPAD_UP);
+				}
+				return;
+			}
+
 			long t = uptimeMillis();
 			dragMoveTime = t;
 
@@ -271,6 +303,28 @@ public class PlayFsService extends CarAppService {
 			dragX -= distanceX;
 			dragY -= distanceY;
 			a.injectTouch(touch(dragDownTime, t, ACTION_MOVE, dragX, dragY));
+		}
+
+		@Override
+		public void onScale(float focusX, float focusY, float scaleFactor) {
+			debug(String.format(java.util.Locale.US, "Zoom %.2f%s", scaleFactor,
+					touchSeen ? " (touch)" : " (knob)"));
+			if (touchSeen) return;
+			// Knob rotation in pan mode: step focus forward/backward like Tab.
+			PlayFsActivity a = PlayFsActivity.getInstance();
+			if (a == null) return;
+			if (scaleFactor > 1f) a.injectKey(KeyEvent.KEYCODE_TAB);
+			else if (scaleFactor < 1f) a.injectKey(KeyEvent.KEYCODE_TAB, KeyEvent.META_SHIFT_ON);
+		}
+
+		@Override
+		public void onFling(float velocityX, float velocityY) {
+			debug(String.format(java.util.Locale.US, "Fling vx=%.0f vy=%.0f", velocityX, velocityY));
+		}
+
+		private void debug(String text) {
+			PlayFsActivity a = PlayFsActivity.getInstance();
+			if (a != null) a.showInputDebug((panMode ? "[pan] " : "") + text);
 		}
 
 		private void scheduleDragUp(long delay) {
@@ -307,6 +361,13 @@ public class PlayFsService extends CarAppService {
 			if (a != null) a.injectKey(keyCode);
 		}
 
+		private Action keyButton(@DrawableRes int icon, int keyCode, String name) {
+			return button(icon, () -> {
+				debug("Button " + name);
+				key(keyCode);
+			});
+		}
+
 		// ---- template ----
 
 		@NonNull
@@ -321,16 +382,21 @@ public class PlayFsService extends CarAppService {
 						PlayFsActivity a = PlayFsActivity.getInstance();
 						if (a != null) a.goHome();
 					}))
-					.addAction(button(me.aap.utils.R.drawable.move_left, () -> key(KeyEvent.KEYCODE_DPAD_LEFT)))
-					.addAction(button(me.aap.utils.R.drawable.move_right, () -> key(KeyEvent.KEYCODE_DPAD_RIGHT)))
+					.addAction(keyButton(me.aap.utils.R.drawable.move_left, KeyEvent.KEYCODE_DPAD_LEFT, "left"))
+					.addAction(keyButton(me.aap.utils.R.drawable.move_right, KeyEvent.KEYCODE_DPAD_RIGHT, "right"))
 					.build();
 			ActionStrip map = new ActionStrip.Builder()
 					.addAction(Action.PAN)
-					.addAction(button(me.aap.utils.R.drawable.move_up, () -> key(KeyEvent.KEYCODE_DPAD_UP)))
-					.addAction(button(me.aap.utils.R.drawable.move_down, () -> key(KeyEvent.KEYCODE_DPAD_DOWN)))
-					.addAction(button(me.aap.utils.R.drawable.check, () -> key(KeyEvent.KEYCODE_DPAD_CENTER)))
+					.addAction(keyButton(me.aap.utils.R.drawable.move_up, KeyEvent.KEYCODE_DPAD_UP, "up"))
+					.addAction(keyButton(me.aap.utils.R.drawable.move_down, KeyEvent.KEYCODE_DPAD_DOWN, "down"))
+					.addAction(keyButton(me.aap.utils.R.drawable.check, KeyEvent.KEYCODE_DPAD_CENTER, "OK"))
 					.build();
-			return new NavigationTemplate.Builder().setActionStrip(top).setMapActionStrip(map).build();
+			return new NavigationTemplate.Builder().setActionStrip(top).setMapActionStrip(map)
+					.setPanModeListener(isInPanMode -> {
+						panMode = isInPanMode;
+						debug(isInPanMode ? "Pan mode ON: nudge = move, turn = next/prev"
+								: "Pan mode OFF");
+					}).build();
 		}
 
 		private Action button(@DrawableRes int icon, Runnable onClick) {

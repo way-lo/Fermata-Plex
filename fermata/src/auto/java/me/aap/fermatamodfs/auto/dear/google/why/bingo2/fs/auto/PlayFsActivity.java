@@ -124,13 +124,54 @@ public class PlayFsActivity extends SplitCompatActivityBase
 	}
 
 	void injectKey(int keyCode) {
+		injectKey(keyCode, 0);
+	}
+
+	void injectKey(int keyCode, int meta) {
 		try {
 			long t = android.os.SystemClock.uptimeMillis();
-			dispatchKeyEvent(new KeyEvent(t, t, KeyEvent.ACTION_DOWN, keyCode, 0));
-			dispatchKeyEvent(new KeyEvent(t, t + 10, KeyEvent.ACTION_UP, keyCode, 0));
+			dispatchKeyEvent(new KeyEvent(t, t, KeyEvent.ACTION_DOWN, keyCode, 0, meta));
+			dispatchKeyEvent(new KeyEvent(t, t + 10, KeyEvent.ACTION_UP, keyCode, 0, meta));
 		} catch (Exception ex) {
 			Log.e(ex, "Failed to inject key event");
 		}
+	}
+
+	boolean isAtHome() {
+		MainActivityDelegate d = getActivityDelegate().peek();
+		if (d == null) return true;
+		me.aap.fermatamodfs.auto.dear.google.why.bingo2.fs.ui.view.BodyLayout b = d.getBody();
+		if ((b != null) && (b.isVideoMode() || b.isRadioMode())) return false;
+		return d.isHomeFragmentActive();
+	}
+
+	@Nullable
+	private android.widget.TextView debugView;
+	private final Runnable hideDebug = () -> {
+		if (debugView != null) debugView.setVisibility(View.GONE);
+	};
+
+	/** Temporary on-screen readout of the raw input the car sends, for tuning knob controls. */
+	void showInputDebug(String text) {
+		if (debugView == null) {
+			debugView = new android.widget.TextView(this);
+			debugView.setTextColor(0xFF000000);
+			debugView.setBackgroundColor(0xE6E5A00D);
+			debugView.setTextSize(16);
+			int p = (int) (8 * getResources().getDisplayMetrics().density);
+			debugView.setPadding(p, p / 2, p, p / 2);
+			android.widget.FrameLayout.LayoutParams lp = new android.widget.FrameLayout.LayoutParams(
+					android.view.ViewGroup.LayoutParams.WRAP_CONTENT,
+					android.view.ViewGroup.LayoutParams.WRAP_CONTENT,
+					android.view.Gravity.BOTTOM | android.view.Gravity.CENTER_HORIZONTAL);
+			lp.bottomMargin = p * 2;
+			addContentView(debugView, lp);
+		}
+		debugView.setText(text);
+		debugView.setVisibility(View.VISIBLE);
+		debugView.bringToFront();
+		debugView.removeCallbacks(hideDebug);
+		debugView.postDelayed(hideDebug, 4000);
 	}
 
 	void goHome() {
