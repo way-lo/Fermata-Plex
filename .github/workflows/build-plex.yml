@@ -35,6 +35,17 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v4
 
+      - name: Pick package suffix
+        id: sfx
+        env:
+          EVENT: ${{ github.event_name }}
+          SFX_IN: ${{ inputs.app_id_sfx }}
+        run: |
+          if [ "$EVENT" = "workflow_dispatch" ]; then SFX="$SFX_IN"; else SFX=".plex"; fi
+          echo "sfx=$SFX" >> "$GITHUB_OUTPUT"
+          if [ -z "$SFX" ]; then echo "tag=-origpkg" >> "$GITHUB_OUTPUT"; else echo "tag=" >> "$GITHUB_OUTPUT"; fi
+          echo "suffix='$SFX'"
+
       - name: Build auto release APK (arm64)
         env:
           NO_GS: 'true'
@@ -42,7 +53,7 @@ jobs:
           chmod +x gradlew
           export PATH="$ANDROID_SDK_ROOT/cmake/4.1.2/bin:$PATH"
           ./gradlew :fermata:packageAutoReleaseUniversalApk \
-            -PABI=arm64-v8a -PAPP_ID_SFX=${{ github.event_name == 'workflow_dispatch' && inputs.app_id_sfx || '.plex' }} -Pfree=true --continue
+            -PABI=arm64-v8a "-PAPP_ID_SFX=${{ steps.sfx.outputs.sfx }}" -Pfree=true --continue
           mkdir -p dist
           find fermata/build/outputs -name '*.apk' -exec cp {} dist/ \;
           ls -la dist
@@ -55,13 +66,13 @@ jobs:
           unzip -o -q "$apk" 'classes*.dex' -d dexcheck
           grep -l -a "PlexAddon" dexcheck/*.dex
           grep -c -a "plex.tv/api/v2/pins" dexcheck/*.dex || true
-          sfx="${{ github.event_name == 'workflow_dispatch' && inputs.app_id_sfx || '.plex' }}"; tag=$([ -z "$sfx" ] && echo "-origpkg" || echo ""); mv "$apk" "dist/fermata-xtream-plex-arm64-${GITHUB_SHA::7}${tag}.apk"
+          mv "$apk" "dist/fermata-xtream-plex-arm64-${GITHUB_SHA::7}${{ steps.sfx.outputs.tag }}.apk"
           ls -la dist
 
       - name: Publish release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: plex-build-${{ github.run_number }}${{ (github.event_name == 'workflow_dispatch' && inputs.app_id_sfx == '') && '-origpkg' || '' }}
+          tag_name: plex-build-${{ github.run_number }}${{ steps.sfx.outputs.tag }}
           name: Fermata Xtream Plex build ${{ github.run_number }}
           target_commitish: ${{ github.sha }}
           prerelease: true
