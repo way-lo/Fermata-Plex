@@ -108,6 +108,18 @@ public class TvAddon implements MediaLibAddon, SharedPreferenceStore {
 			o.subtitle = R.string.autoplay_last_tv_channel_sub;
 			o.visibility = visibility;
 		});
+		set.addButton(o -> {
+			o.ctitle = "Restore Free-TV channels";
+			o.csubtitle = "Adds the built-in Free-TV playlist back (other sources are untouched)";
+			o.visibility = visibility;
+			o.onClick = () -> {
+				me.aap.fermatamodfs.auto.dear.google.why.bingo2.fs.ui.activity.MainActivityDelegate a =
+						me.aap.fermatamodfs.auto.dear.google.why.bingo2.fs.ui.activity.MainActivityDelegate.get(ctx);
+				boolean ok = getRootItem((DefaultMediaLib) a.getLib()).restoreFreeTv();
+				android.widget.Toast.makeText(ctx, ok ? "Free-TV restored" : "Couldn't restore Free-TV",
+						android.widget.Toast.LENGTH_LONG).show();
+			};
+		});
 	}
 
 	@NonNull

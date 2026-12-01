@@ -149,7 +149,19 @@ public class M3uFile implements VirtualFile {
 	@Override
 	public File getLocalFile() {
 		String url = getUrl();
-		if ((url != null) && url.startsWith("/")) return new File(url);
+		if ((url != null) && url.startsWith("/")) {
+			File f = new File(url);
+			if (!f.exists() && url.contains("/bundled-m3u/")) {
+				// Bundled playlist path from another install or a restored backup: re-extract it here.
+				String name = f.getName();
+				String path = BundledM3u.ensureLocal(me.aap.utils.app.App.get(), name, name);
+				if (path != null) {
+					setUrl(path);
+					return new File(path);
+				}
+			}
+			return f;
+		}
 		else return getCacheFile();
 	}
 

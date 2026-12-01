@@ -170,6 +170,19 @@ public class TvRootItem extends ItemContainer<TvM3uItem> implements TvItem {
 		addSource(file);
 	}
 
+	/** Re-adds the bundled Free-TV playlist, e.g. after a settings import dropped it. */
+	public synchronized boolean restoreFreeTv() {
+		String path = BundledM3u.ensureLocal(getLib().getContext(), "world_free.m3u", "world_free.m3u");
+		if (path == null) return false;
+		TvM3uFile file = TvM3uFileSystem.getInstance().createNewFile();
+		file.setName("Free-TV");
+		file.setUrl(path);
+		file.setVideo(true);
+		applyBooleanPref(FREE_TV_READY, true);
+		addSource(file);
+		return true;
+	}
+
 	@Override
 	protected void itemRemoved(TvM3uItem i) {
 		super.itemRemoved(i);
