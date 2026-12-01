@@ -6,7 +6,6 @@ import static android.view.MotionEvent.ACTION_MOVE;
 import static android.view.MotionEvent.ACTION_UP;
 import static androidx.core.graphics.drawable.IconCompat.createWithResource;
 
-import android.app.ActivityOptions;
 import android.content.Intent;
 import android.graphics.Canvas;
 import android.graphics.Color;
@@ -14,7 +13,6 @@ import android.graphics.Paint;
 import android.graphics.Rect;
 import android.hardware.display.DisplayManager;
 import android.hardware.display.VirtualDisplay;
-import android.provider.Settings;
 import android.text.Layout;
 import android.text.StaticLayout;
 import android.text.TextPaint;
@@ -54,7 +52,7 @@ import me.aap.utils.log.Log;
  * "FS Fermata Play": shows the full Fermata UI on the car screen without mirroring the phone.
  * <p>
  * Android Auto gives navigation apps a surface to draw on. This service turns that surface into
- * a private virtual display, launches {@link PlayFsActivity} on it and forwards the car's taps,
+ * a private virtual display, shows the Fermata UI on it in a window ({@link PlayFsHost}) and forwards the car's taps,
  * drags and button presses to the activity.
  */
 public class PlayFsService extends CarAppService {
@@ -105,7 +103,7 @@ public class PlayFsService extends CarAppService {
 			ctx.getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
 				@Override
 				public void handleOnBackPressed() {
-					PlayFsActivity a = PlayFsActivity.getInstance();
+					PlayFsHost a = PlayFsHost.getInstance();
 					debug("Back");
 					if ((a == null) || a.isAtHome()) getCarContext().finishCarApp();
 					else a.onBackPressed();
@@ -131,22 +129,15 @@ public class PlayFsService extends CarAppService {
 			int dpi = sc.getDpi();
 			Log.i("Car surface available: ", w, "x", h, " dpi=", dpi);
 
-			if (!Settings.canDrawOverlays(getCarContext())) {
-				drawMessage(s, "Fermata needs one permission on the phone",
-						"On your phone open Settings > Apps > Special app access > Display over other apps, " +
-								"allow Fermata, then open FS Fermata Play again.");
-				return;
-			}
-
 			if (vd == null) {
 				DisplayManager dm = getCarContext().getSystemService(DisplayManager.class);
 				vd = dm.createVirtualDisplay("FermataPlayFS", w, h, dpi, s,
 						DisplayManager.VIRTUAL_DISPLAY_FLAG_OWN_CONTENT_ONLY);
-				launchActivity();
+				showUi();
 			} else {
 				vd.setSurface(s);
 				vd.resize(w, h, dpi);
-				if (PlayFsActivity.getInstance() == null) launchActivity();
+				if (PlayFsHost.getInstance() == null) showUi();
 			}
 		}
 
@@ -160,22 +151,21 @@ public class PlayFsService extends CarAppService {
 		public void onStableAreaChanged(@NonNull Rect stableArea) {
 			SurfaceContainer c = sc;
 			if (c == null) return;
-			PlayFsActivity.setContentInsets(new Rect(stableArea.left, stableArea.top,
+			PlayFsHost h = PlayFsHost.getInstance();
+			if (h != null) h.setContentInsets(new Rect(stableArea.left, stableArea.top,
 					Math.max(0, c.getWidth() - stableArea.right),
 					Math.max(0, c.getHeight() - stableArea.bottom)));
 		}
 
-		private void launchActivity() {
+		private void showUi() {
 			VirtualDisplay d = vd;
 			if (d == null) return;
+			PlayFsHost old = PlayFsHost.getInstance();
+			if (old != null) old.stop();
 			try {
-				Intent i = new Intent(getCarContext(), PlayFsActivity.class);
-				i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
-				ActivityOptions o = ActivityOptions.makeBasic();
-				o.setLaunchDisplayId(d.getDisplay().getDisplayId());
-				FermataApplication.get().startActivity(i, o.toBundle());
+				new PlayFsHost(FermataApplication.get(), d.getDisplay()).start();
 			} catch (Exception ex) {
-				Log.e(ex, "Failed to start PlayFsActivity");
+				Log.e(ex, "Failed to show Fermata on the car display");
 				showLaunchFailure(String.valueOf(ex));
 				return;
 			}
@@ -183,14 +173,17 @@ public class PlayFsService extends CarAppService {
 			if (launchCheck != null) launchCheck.cancel();
 			launchCheck = handler.schedule(() -> {
 				launchCheck = null;
-				if ((vd != null) && (PlayFsActivity.getInstance() == null)) {
-					showLaunchFailure("Android didn't open the Fermata screen.");
+				PlayFsHost h = PlayFsHost.getInstance();
+				if ((vd != null) && ((h == null) || !h.isShown())) {
+					showLaunchFailure("Fermata didn't finish starting.");
 				}
 			}, LAUNCH_TIMEOUT);
 		}
 
 		private void showLaunchFailure(String reason) {
 			SurfaceContainer c = sc;
+			PlayFsHost h = PlayFsHost.getInstance();
+			if (h != null) h.stop();
 			releaseDisplay();
 			if ((c != null) && (c.getSurface() != null)) {
 				drawMessage(c.getSurface(), "Couldn't open Fermata on the car screen",
@@ -204,8 +197,8 @@ public class PlayFsService extends CarAppService {
 				launchCheck.cancel();
 				launchCheck = null;
 			}
-			PlayFsActivity a = PlayFsActivity.getInstance();
-			if (a != null) a.finish();
+			PlayFsHost h = PlayFsHost.getInstance();
+			if (h != null) h.stop();
 			releaseDisplay();
 			sc = null;
 		}
@@ -258,7 +251,7 @@ public class PlayFsService extends CarAppService {
 
 		@Override
 		public void onClick(float x, float y) {
-			PlayFsActivity a = PlayFsActivity.getInstance();
+			PlayFsHost a = PlayFsHost.getInstance();
 			if (a == null) return;
 			touchSeen = true;
 			debug(String.format(java.util.Locale.US, "Tap %.0f, %.0f", x, y));
@@ -270,7 +263,7 @@ public class PlayFsService extends CarAppService {
 
 		@Override
 		public void onScroll(float distanceX, float distanceY) {
-			PlayFsActivity a = PlayFsActivity.getInstance();
+			PlayFsHost a = PlayFsHost.getInstance();
 			SurfaceContainer c = sc;
 			if ((a == null) || (c == null)) return;
 			debug(String.format(java.util.Locale.US, "Scroll dx=%.1f dy=%.1f%s", distanceX, distanceY,
@@ -311,7 +304,7 @@ public class PlayFsService extends CarAppService {
 					touchSeen ? " (touch)" : " (knob)"));
 			if (touchSeen) return;
 			// Knob rotation in pan mode: step focus forward/backward like Tab.
-			PlayFsActivity a = PlayFsActivity.getInstance();
+			PlayFsHost a = PlayFsHost.getInstance();
 			if (a == null) return;
 			if (scaleFactor > 1f) a.injectKey(KeyEvent.KEYCODE_TAB);
 			else if (scaleFactor < 1f) a.injectKey(KeyEvent.KEYCODE_TAB, KeyEvent.META_SHIFT_ON);
@@ -323,7 +316,7 @@ public class PlayFsService extends CarAppService {
 		}
 
 		private void debug(String text) {
-			PlayFsActivity a = PlayFsActivity.getInstance();
+			PlayFsHost a = PlayFsHost.getInstance();
 			if (a != null) a.showInputDebug((panMode ? "[pan] " : "") + text);
 		}
 
@@ -344,7 +337,7 @@ public class PlayFsService extends CarAppService {
 			if (dragUp == null) return;
 			dragUp.cancel();
 			dragUp = null;
-			PlayFsActivity a = PlayFsActivity.getInstance();
+			PlayFsHost a = PlayFsHost.getInstance();
 			if (a != null) {
 				a.injectTouch(touch(dragDownTime, uptimeMillis(), ACTION_UP, dragX, dragY));
 			}
@@ -357,7 +350,7 @@ public class PlayFsService extends CarAppService {
 		}
 
 		private void key(int keyCode) {
-			PlayFsActivity a = PlayFsActivity.getInstance();
+			PlayFsHost a = PlayFsHost.getInstance();
 			if (a != null) a.injectKey(keyCode);
 		}
 
@@ -375,11 +368,11 @@ public class PlayFsService extends CarAppService {
 		public Template onGetTemplate() {
 			ActionStrip top = new ActionStrip.Builder()
 					.addAction(button(me.aap.utils.R.drawable.back, () -> {
-						PlayFsActivity a = PlayFsActivity.getInstance();
+						PlayFsHost a = PlayFsHost.getInstance();
 						if (a != null) a.onBackPressed();
 					}))
 					.addAction(button(R.drawable.home, () -> {
-						PlayFsActivity a = PlayFsActivity.getInstance();
+						PlayFsHost a = PlayFsHost.getInstance();
 						if (a != null) a.goHome();
 					}))
 					.addAction(keyButton(me.aap.utils.R.drawable.move_left, KeyEvent.KEYCODE_DPAD_LEFT, "left"))

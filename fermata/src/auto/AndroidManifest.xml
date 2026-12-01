@@ -96,14 +96,6 @@
             </intent-filter>
         </service>
 
-        <activity
-            android:name="me.aap.fermatamodfs.auto.dear.google.why.bingo2.fs.auto.PlayFsActivity"
-            android:allowEmbedded="true"
-            android:configChanges="colorMode|keyboard|keyboardHidden|locale|mcc|mnc|navigation|orientation|screenLayout|screenSize|smallestScreenSize|touchscreen|uiMode|density"
-            android:excludeFromRecents="true"
-            android:exported="false"
-            android:resizeableActivity="true"
-            android:taskAffinity=".playfs" />
 
         <activity
             android:name="me.aap.fermatamodfs.auto.dear.google.why.bingo2.fs.auto.ProjectionActivity"
