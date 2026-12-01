@@ -194,8 +194,8 @@ public class PlayFsService extends CarAppService {
 			releaseDisplay();
 			if ((c != null) && (c.getSurface() != null)) {
 				drawMessage(c.getSurface(), "Couldn't open Fermata on the car screen",
-						reason + " Check that Fermata is allowed to display over other apps, then open " +
-								"FS Fermata Play again.");
+						reason + " Close FS Fermata Play and open it again. If this keeps happening, " +
+								"send a photo of this screen.");
 			}
 		}
 
