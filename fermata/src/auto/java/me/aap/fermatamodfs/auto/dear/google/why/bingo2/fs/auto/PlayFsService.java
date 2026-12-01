@@ -95,6 +95,8 @@ public class PlayFsService extends CarAppService {
 		private boolean touchSeen;
 		private boolean panMode;
 		private long lastKnobKey;
+		private long lastBackTime;
+		private long panExitTime;
 
 		PlayScreen(@NonNull CarContext ctx) {
 			super(ctx);
@@ -104,6 +106,7 @@ public class PlayFsService extends CarAppService {
 				@Override
 				public void handleOnBackPressed() {
 					PlayFsHost a = PlayFsHost.getInstance();
+					lastBackTime = uptimeMillis();
 					debug("Back");
 					if ((a == null) || a.isAtHome()) getCarContext().finishCarApp();
 					else a.onBackPressed();
@@ -364,30 +367,41 @@ public class PlayFsService extends CarAppService {
 		@NonNull
 		@Override
 		public Template onGetTemplate() {
+			// Keep Android Auto's buttons to the minimum: every button is a knob target, and the knob
+			// can only reach Fermata in pan mode. NavigationTemplate requires an action strip, so
+			// it holds a single OK (select) button; the map strip holds only Pan.
 			ActionStrip top = new ActionStrip.Builder()
-					.addAction(button(me.aap.utils.R.drawable.back, () -> {
-						PlayFsHost a = PlayFsHost.getInstance();
-						if (a != null) a.onBackPressed();
+					.addAction(button(me.aap.utils.R.drawable.check, () -> {
+						debug("OK button");
+						select();
 					}))
-					.addAction(button(R.drawable.home, () -> {
-						PlayFsHost a = PlayFsHost.getInstance();
-						if (a != null) a.goHome();
-					}))
-					.addAction(keyButton(me.aap.utils.R.drawable.move_left, KeyEvent.KEYCODE_DPAD_LEFT, "left"))
-					.addAction(keyButton(me.aap.utils.R.drawable.move_right, KeyEvent.KEYCODE_DPAD_RIGHT, "right"))
 					.build();
-			ActionStrip map = new ActionStrip.Builder()
-					.addAction(Action.PAN)
-					.addAction(keyButton(me.aap.utils.R.drawable.move_up, KeyEvent.KEYCODE_DPAD_UP, "up"))
-					.addAction(keyButton(me.aap.utils.R.drawable.move_down, KeyEvent.KEYCODE_DPAD_DOWN, "down"))
-					.addAction(keyButton(me.aap.utils.R.drawable.check, KeyEvent.KEYCODE_DPAD_CENTER, "OK"))
-					.build();
+			ActionStrip map = new ActionStrip.Builder().addAction(Action.PAN).build();
 			return new NavigationTemplate.Builder().setActionStrip(top).setMapActionStrip(map)
 					.setPanModeListener(isInPanMode -> {
 						panMode = isInPanMode;
-						debug(isInPanMode ? "Pan mode ON: nudge = move, turn = next/prev"
-								: "Pan mode OFF");
+						if (isInPanMode) {
+							debug("Pan mode ON: nudge to move, press to open");
+						} else {
+							// A knob press in pan mode ends pan mode; treat that as "open the highlight",
+							// unless it was the Back button (which arrives as a separate Back event).
+							long t = uptimeMillis();
+							panExitTime = t;
+							handler.schedule(() -> {
+								if (lastBackTime >= t - 300) {
+									debug("Pan mode OFF (Back)");
+								} else {
+									debug("Pan mode OFF → open");
+									select();
+								}
+							}, 250);
+						}
 					}).build();
+		}
+
+		private void select() {
+			PlayFsHost a = PlayFsHost.getInstance();
+			if (a != null) a.injectKey(KeyEvent.KEYCODE_DPAD_CENTER);
 		}
 
 		private Action button(@DrawableRes int icon, Runnable onClick) {
