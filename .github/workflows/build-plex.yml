@@ -9,6 +9,10 @@ on:
         description: 'Package name suffix (empty = original Fermata Xtream package)'
         required: false
         default: '.plex'
+      app_id:
+        description: 'Override the base package name (empty = keep original)'
+        required: false
+        default: ''
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -40,10 +44,19 @@ jobs:
         env:
           EVENT: ${{ github.event_name }}
           SFX_IN: ${{ inputs.app_id_sfx }}
+          APP_ID_IN: ${{ inputs.app_id }}
         run: |
           if [ "$EVENT" = "workflow_dispatch" ]; then SFX="$SFX_IN"; else SFX=".plex"; fi
           echo "sfx=$SFX" >> "$GITHUB_OUTPUT"
-          if [ -z "$SFX" ]; then echo "tag=-origpkg" >> "$GITHUB_OUTPUT"; else echo "tag=" >> "$GITHUB_OUTPUT"; fi
+          TAG=""
+          [ -z "$SFX" ] && TAG="-origpkg"
+          if [ "$EVENT" = "workflow_dispatch" ] && [ -n "$APP_ID_IN" ]; then
+            echo "appid=-PAPP_ID=$APP_ID_IN" >> "$GITHUB_OUTPUT"
+            TAG="-pkg-$(echo "$APP_ID_IN" | tr '.' '-')"
+          else
+            echo "appid=-PAPP_ID_UNUSED=1" >> "$GITHUB_OUTPUT"
+          fi
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
           echo "suffix='$SFX'"
 
       - name: Build auto release APK (arm64)
@@ -53,7 +66,7 @@ jobs:
           chmod +x gradlew
           export PATH="$ANDROID_SDK_ROOT/cmake/4.1.2/bin:$PATH"
           ./gradlew :fermata:packageAutoReleaseUniversalApk \
-            -PABI=arm64-v8a "-PAPP_ID_SFX=${{ steps.sfx.outputs.sfx }}" -Pfree=true --continue
+            -PABI=arm64-v8a "-PAPP_ID_SFX=${{ steps.sfx.outputs.sfx }}" "${{ steps.sfx.outputs.appid }}" -Pfree=true --continue
           mkdir -p dist
           find fermata/build/outputs -name '*.apk' -exec cp {} dist/ \;
           ls -la dist
