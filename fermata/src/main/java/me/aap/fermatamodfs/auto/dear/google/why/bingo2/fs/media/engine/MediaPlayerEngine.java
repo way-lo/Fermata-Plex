@@ -91,6 +91,7 @@ public class MediaPlayerEngine extends MediaEngineBase
 			} else {
 				player.setDataSource(ctx, u);
 			}
+			reattachVideoOutput();
 			player.prepareAsync();
 		} catch (Exception ex) {
 			listener.onEngineError(this, ex);
@@ -188,6 +189,23 @@ public class MediaPlayerEngine extends MediaEngineBase
 			player.setDisplay((view == null) ? null : view.getVideoSurface().getHolder());
 		} catch (IllegalStateException | IllegalArgumentException ex) {
 			Log.e(ex, "Failed to set display");
+		}
+	}
+
+	/**
+	 * reset() drops the native player together with its video output, so when this engine is
+	 * reused for the next item (e.g. auto-advance in a folder) the output has to be set again
+	 * after setDataSource; otherwise the next video plays audio-only.
+	 */
+	private void reattachVideoOutput() {
+		try {
+			if (videoSurface != null) {
+				setVideoSurface(videoSurface, videoSurfaceWidth, videoSurfaceHeight);
+			} else if (videoView != null) {
+				player.setDisplay(videoView.getVideoSurface().getHolder());
+			}
+		} catch (IllegalStateException | IllegalArgumentException ex) {
+			Log.e(ex, "Failed to reattach video output");
 		}
 	}
 
