@@ -15,12 +15,8 @@ import android.content.Intent;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Color;
-import android.graphics.Paint;
 import android.graphics.drawable.Drawable;
 import android.support.v4.media.session.PlaybackStateCompat;
-import android.text.Layout;
-import android.text.StaticLayout;
-import android.text.TextPaint;
 import android.text.TextUtils;
 import android.view.Surface;
 
@@ -183,10 +179,18 @@ public class PlayFsService extends CarAppService {
 
 		@Override
 		public void onVideoMotionGuardChanged(boolean guarded) {
+			boolean changed = this.guarded != guarded;
 			this.guarded = guarded;
 			updateSurface();
-			PlayScreen p = play;
-			if (p != null) p.invalidate();
+			if (changed && guarded) showGuardMessage();
+		}
+
+		void showGuardMessage() {
+			MediaSessionCallback cb = cb();
+			PlayableItem i = (cb == null) ? null : cb.getCurrentItem();
+			if (!guarded || (play == null) || (i == null) || !i.isVideo()) return;
+			CarToast.makeText(getCarContext(), R.string.video_disabled_while_driving,
+					CarToast.LENGTH_LONG).show();
 		}
 
 		/** Puts the right thing on the car screen surface: the video, or a now-playing card. */
@@ -199,9 +203,10 @@ public class PlayFsService extends CarAppService {
 				return;
 			}
 
+			// Never draw on this surface ourselves: once it's been drawn on, the video decoder
+			// can't attach to it any more and playback ends up audio-only.
 			if (guarded) {
 				detachVideo();
-				VideoMotionGuard.drawGuard(getCarContext(), c);
 				return;
 			}
 
@@ -216,7 +221,6 @@ public class PlayFsService extends CarAppService {
 				}
 			} else {
 				detachVideo();
-				drawCard(c, (i == null) ? getCarContext().getString(R.string.loading) : i.getName());
 			}
 		}
 
@@ -233,40 +237,6 @@ public class PlayFsService extends CarAppService {
 			attachedEngine = null;
 			MediaSessionCallback cb = cb();
 			if (cb != null) cb.setExternalSurface(null, 0, 0);
-		}
-
-		private static void drawCard(SurfaceContainer sc, String title) {
-			Surface s = sc.getSurface();
-			if (s == null) return;
-			Canvas c = null;
-			try {
-				c = s.lockCanvas(null);
-				c.drawColor(Color.BLACK);
-				int w = c.getWidth();
-				int h = c.getHeight();
-				TextPaint tp = new TextPaint(Paint.ANTI_ALIAS_FLAG);
-				tp.setColor(WHITE);
-				tp.setTextSize(Math.max(24, h / 14f));
-				tp.setFakeBoldText(true);
-				String text = TextUtils.isEmpty(title) ? "" : title;
-				int width = (int) (w * 0.8f);
-				StaticLayout l = StaticLayout.Builder.obtain(text, 0, text.length(), tp, width)
-						.setAlignment(Layout.Alignment.ALIGN_CENTER).setMaxLines(3)
-						.setEllipsize(TextUtils.TruncateAt.END).build();
-				c.save();
-				c.translate((w - width) / 2f, (h - l.getHeight()) / 2f);
-				l.draw(c);
-				c.restore();
-			} catch (Throwable err) {
-				Log.d("FS Play: couldn't draw on the car surface: ", err);
-			} finally {
-				if (c != null) {
-					try {
-						s.unlockCanvasAndPost(c);
-					} catch (Throwable ignore) {
-					}
-				}
-			}
 		}
 	}
 
@@ -427,12 +397,12 @@ public class PlayFsService extends CarAppService {
 	}
 
 	static void open(Screen from, FsSession s, Item i) {
-		if (i instanceof BrowsableItem) {
+		if (i instanceof PlayableItem) {
+			s.play(from, (PlayableItem) i);
+		} else if (i instanceof BrowsableItem) {
 			List<Level<BrowsableItem>> path = new ArrayList<>(1);
 			path.add(new Level<>((BrowsableItem) i, 0));
 			from.getScreenManager().push(new BrowseScreen(s, path));
-		} else if (i instanceof PlayableItem) {
-			s.play(from, (PlayableItem) i);
 		}
 	}
 
@@ -595,16 +565,18 @@ public class PlayFsService extends CarAppService {
 		Row row(Context ctx, Item i) {
 			Row.Builder r = new Row.Builder().setTitle(PlayFsService.title(i))
 					.setImage(icon(ctx, i.getIcon(), WHITE));
-			if (i instanceof BrowsableItem) {
-				BrowsableItem dir = (BrowsableItem) i;
-				r.setBrowsable(true).setOnClickListener(() -> enter(dir));
-			} else if (i instanceof PlayableItem) {
+			// Check playable first: TV channels and radio stations are both playable and
+			// browsable (their browsable side is the programme guide), and should play.
+			if (i instanceof PlayableItem) {
 				PlayableItem pi = (PlayableItem) i;
 				MediaSessionCallback cb = s.cb();
 				if ((cb != null) && pi.equals(cb.getCurrentItem())) {
 					r.addText(ctx.getString(R.string.current_track));
 				}
 				r.setOnClickListener(() -> s.play(this, pi));
+			} else if (i instanceof BrowsableItem) {
+				BrowsableItem dir = (BrowsableItem) i;
+				r.setBrowsable(true).setOnClickListener(() -> enter(dir));
 			} else {
 				return null;
 			}
@@ -730,6 +702,7 @@ public class PlayFsService extends CarAppService {
 				playing = cb.isPlaying();
 			}
 			s.updateSurface();
+			s.showGuardMessage();
 		}
 
 		@Override

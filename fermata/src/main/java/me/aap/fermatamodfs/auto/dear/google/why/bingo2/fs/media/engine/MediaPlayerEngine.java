@@ -191,6 +191,23 @@ public class MediaPlayerEngine extends MediaEngineBase
 		}
 	}
 
+	/** Renders straight onto a surface, such as the Android Auto car screen. */
+	@Override
+	public void setVideoSurface(@Nullable android.view.Surface surface, int width, int height) {
+		super.setVideoSurface(surface, width, height);
+		try {
+			player.setSurface(surface);
+			if (surface == null) return;
+			PlayableItem src = getSource();
+			boolean fill = (src != null) &&
+					(src.getPrefs().getVideoScalePref() == MediaPrefs.SCALE_FILL);
+			player.setVideoScalingMode(fill ? MediaPlayer.VIDEO_SCALING_MODE_SCALE_TO_FIT_WITH_CROPPING :
+					MediaPlayer.VIDEO_SCALING_MODE_SCALE_TO_FIT);
+		} catch (IllegalStateException | IllegalArgumentException ex) {
+			Log.e(ex, "Failed to set video surface");
+		}
+	}
+
 	@Override
 	public float getVideoWidth() {
 		return player.getVideoWidth();
