@@ -1273,6 +1273,17 @@ public class MediaSessionCallback extends MediaSessionCompat.Callback
 
 	private void playPreparedItem(MediaEngine eng, PlayableItem i, long pos, PlayableItem current,
 																long currentPos) {
+		if ((eng != null) && (externalSurface != null) && i.isVideo() && (current != null) &&
+				!current.equals(i)) {
+			// Rendering onto an external surface (the Android Auto car screen): start the next
+			// video on a fresh engine rather than reusing the current one. Reused engines left
+			// HDR camera videos audio-only on the car screen, while a fresh engine (as used when
+			// a video is picked directly) shows them fine.
+			eng.stop();
+			eng.close();
+			engine = eng = null;
+		}
+
 		engine = eng = getEngineManager().createEngine(eng, i, this);
 
 		if (eng == null) {
