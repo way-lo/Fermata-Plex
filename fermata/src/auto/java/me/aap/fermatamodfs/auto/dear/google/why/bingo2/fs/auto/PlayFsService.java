@@ -119,6 +119,9 @@ public class PlayFsService extends CarAppService {
 		private PlayableItem pending;
 		@Nullable
 		private String cardKey;
+		/** The item whose playback failed; its error card stays until something else is played. */
+		@Nullable
+		private PlayableItem failed;
 		private int cardToken;
 		private final Handler handler = new Handler(Looper.getMainLooper());
 
@@ -157,7 +160,10 @@ public class PlayFsService extends CarAppService {
 			MediaSessionCallback cb = cb();
 			if (cb == null) return;
 
-			if (i.equals(cb.getCurrentItem())) {
+			boolean retry = i.equals(failed);
+			failed = null;
+
+			if (!retry && i.equals(cb.getCurrentItem())) {
 				pending = null;
 				if (cb.getPlaybackState().getState() == PlaybackStateCompat.STATE_PAUSED) cb.onPlay();
 			} else {
@@ -222,8 +228,14 @@ public class PlayFsService extends CarAppService {
 			String loading = ctx.getString(R.string.loading);
 
 			if (isCurrent && (state == PlaybackStateCompat.STATE_ERROR)) {
+				// Playback stops right after an error, so remember it: otherwise the next state
+				// change (stopped, no current item) would replace the message with a blank card.
+				failed = target;
 				pending = null;
-				showCard(name, ctx.getString(R.string.fs_play_cant_play), null);
+			}
+
+			if ((failed != null) && (pending == null)) {
+				showCard(title(failed), ctx.getString(R.string.fs_play_cant_play), null);
 			} else if ((target == null) || !target.isVideo()) {
 				if (isCurrent) pending = null;
 				boolean busy = !isCurrent || (state == PlaybackStateCompat.STATE_BUFFERING) ||
@@ -380,12 +392,32 @@ public class PlayFsService extends CarAppService {
 					}
 				}
 
-				order(ctx, list);
-				lib.getLastPlayedItem().main().onCompletion((li, err2) -> {
-					last = li;
-					tiles = list;
-					invalidate();
+				// Folders, Favorites and Playlists only show up once they have something in them.
+				BrowsableItem[] dirs = {lib.getFolders(), lib.getFavorites(), lib.getPlaylists()};
+				int[] ids = {R.id.folders_fragment, R.id.favorites_fragment, R.id.playlists_fragment};
+				dropEmpty(list, dirs, ids, 0, () -> {
+					order(ctx, list);
+					lib.getLastPlayedItem().main().onCompletion((li, err2) -> {
+						last = li;
+						tiles = list;
+						invalidate();
+					});
 				});
+			});
+		}
+
+		private static void dropEmpty(List<Tile> list, BrowsableItem[] dirs, int[] ids, int idx,
+																	Runnable done) {
+			if (idx == dirs.length) {
+				done.run();
+				return;
+			}
+			int id = ids[idx];
+			dirs[idx].<Item>getUnsortedChildren().main().onCompletion((children, err) -> {
+				if ((err == null) && ((children == null) || children.isEmpty())) {
+					list.removeIf(t -> t.id == id);
+				}
+				dropEmpty(list, dirs, ids, idx + 1, done);
 			});
 		}
 
