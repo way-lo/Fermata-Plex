@@ -182,6 +182,9 @@ public class MediaSessionCallback extends MediaSessionCompat.Callback
 	private MediaEngine engine;
 	private boolean playOnPrepared;
 	private boolean playOnAudioFocus;
+	/** See {@link #setKeepAudioFocus(boolean)}. */
+	private boolean keepAudioFocus;
+	private boolean audioFocusKept;
 	private boolean isMuted;
 	private boolean tryAnotherEngine;
 	private String streamEndRetryId;
@@ -618,7 +621,8 @@ public class MediaSessionCallback extends MediaSessionCompat.Callback
 			}
 
 			eng.stop();
-			eng.releaseAudioFocus(audioManager, audioFocusReq);
+			if (keepAudioFocus) audioFocusKept = true;
+			else eng.releaseAudioFocus(audioManager, audioFocusReq);
 			eng.close();
 			if (currentEngine) {
 				engine = null;
@@ -1173,6 +1177,21 @@ public class MediaSessionCallback extends MediaSessionCompat.Callback
 	private void setMetadata(MediaMetadataCompat metadata) {
 		this.metadata = metadata;
 		session.setMetadata(metadata);
+	}
+
+	/**
+	 * While set, stopping playback keeps the audio focus instead of giving it up. Used while the
+	 * Android Auto app is open: giving up the focus makes many cars switch back to their own
+	 * source (usually the radio), often at a very different volume. Clearing it releases a focus
+	 * that is being kept for a stopped player.
+	 */
+	public void setKeepAudioFocus(boolean keep) {
+		keepAudioFocus = keep;
+		if (keep || !audioFocusKept || (engine != null)) return;
+		audioFocusKept = false;
+		if ((audioManager != null) && (audioFocusReq != null)) {
+			AudioManagerCompat.abandonAudioFocusRequest(audioManager, audioFocusReq);
+		}
 	}
 
 	@Override

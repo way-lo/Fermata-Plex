@@ -30,13 +30,23 @@ public class IntentPlayable extends PlayableItemBase {
 	/** For callers without an activity, such as the Android Auto screens. */
 	public IntentPlayable(MediaLib lib, android.content.Context ctx, Uri u,
 												@Nullable Boolean isVideo) {
-		super("intent://" + md5(u.toString()), new ExtRoot("intent_root", null) {
+		this(new ExtRoot("intent_root", null) {
 			@NonNull
 			@Override
 			public MediaLib getLib() {
 				return lib;
 			}
-		}, GenericFileSystem.getInstance().create(Rid.create(u)));
+		}, ctx, u, isVideo);
+	}
+
+	/**
+	 * With a parent that lists this item's siblings, so playback can continue with the next one
+	 * (see {@link MediaLib.Item#getNextPlayable()}).
+	 */
+	public IntentPlayable(MediaLib.BrowsableItem parent, android.content.Context ctx, Uri u,
+												@Nullable Boolean isVideo) {
+		super("intent://" + md5(u.toString()), parent,
+				GenericFileSystem.getInstance().create(Rid.create(u)));
 		if (isVideo != null) {
 			video = isVideo;
 		} else {

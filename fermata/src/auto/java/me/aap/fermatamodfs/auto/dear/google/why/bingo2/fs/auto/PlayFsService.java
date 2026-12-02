@@ -114,6 +114,9 @@ public class PlayFsService extends CarAppService {
 		private Surface attachedSurface;
 		@Nullable
 		private MediaEngine attachedEngine;
+		/** The video last put on the surface; a different one gets a Loading card first. */
+		@Nullable
+		private PlayableItem attachedItem;
 		/** An item we've asked to play that hasn't shown its first picture yet. */
 		@Nullable
 		private PlayableItem pending;
@@ -127,6 +130,15 @@ public class PlayFsService extends CarAppService {
 
 		FsSession() {
 			getLifecycle().addObserver(this);
+			// Keep the car on this app's audio between items and after stopping, instead of letting
+			// it fall back to its own radio.
+			conn.main().onCompletion((c, err) -> {
+				MediaSessionCallback cb = (c == null) ? null : c.getMediaSessionCallback();
+				if ((cb != null) && getLifecycle().getCurrentState().isAtLeast(
+						androidx.lifecycle.Lifecycle.State.CREATED)) {
+					cb.setKeepAudioFocus(true);
+				}
+			});
 		}
 
 		@NonNull
@@ -146,6 +158,8 @@ public class PlayFsService extends CarAppService {
 		public void onDestroy(@NonNull LifecycleOwner owner) {
 			speed.cancel();
 			detachVideo();
+			MediaSessionCallback cb = cb();
+			if (cb != null) cb.setKeepAudioFocus(false);
 			FermataMediaServiceConnection c = conn.peek();
 			if (c != null) c.disconnect();
 		}
@@ -246,8 +260,9 @@ public class PlayFsService extends CarAppService {
 				showCard(name, ctx.getString(R.string.video_disabled_while_driving), null);
 			} else if (!isCurrent) {
 				showCard(name, loading, null);
-			} else if (pending != null) {
-				// A freshly started video: blank out the previous picture, then attach.
+			} else if ((pending != null) || !target.equals(attachedItem)) {
+				// A freshly started video (picked, or the next one in the folder): blank out the
+				// previous picture, then attach.
 				pending = null;
 				showCard(name, loading, this::attachVideo);
 			} else {
@@ -267,6 +282,7 @@ public class PlayFsService extends CarAppService {
 			cb.setExternalSurface(c.getSurface(), c.getWidth(), c.getHeight());
 			attachedSurface = c.getSurface();
 			attachedEngine = cb.getEngine();
+			attachedItem = cb.getCurrentItem();
 		}
 
 		/**
@@ -547,6 +563,11 @@ public class PlayFsService extends CarAppService {
 			return path.get(path.size() - 1);
 		}
 
+		@Nullable
+		List<C> children() {
+			return children;
+		}
+
 		/** Called once the children are loaded; must run on the main thread. */
 		void setChildren(@Nullable List<C> children, @StringRes int emptyMsg) {
 			this.children = (children == null) ? Collections.emptyList() : children;
@@ -760,12 +781,24 @@ public class PlayFsService extends CarAppService {
 					.setOnClickListener(() -> playLocal(m)).build();
 		}
 
+		/** Plays the video with its folder as the playlist, so the next one follows. */
 		private void playLocal(LocalMediaScanner.MediaFile m) {
 			MediaSessionCallback cb = s.cb();
-			if (cb == null) return;
-			IntentPlayable p = new IntentPlayable(cb.getMediaLib(), getCarContext(), m.uri(), true);
-			p.setVideoScalePref(MediaPrefs.SCALE_BEST);
-			s.play(this, p);
+			File dir = level().node;
+			List<Object> children = children();
+			if ((cb == null) || (dir == null) || (children == null)) return;
+
+			List<LocalMediaScanner.MediaFile> videos = new ArrayList<>(children.size());
+			for (Object o : children) {
+				if (!(o instanceof LocalMediaScanner.FolderEntry)) continue;
+				LocalMediaScanner.FolderEntry e = (LocalMediaScanner.FolderEntry) o;
+				if (!e.isFolder() && (e.media() != null) && e.media().video) videos.add(e.media());
+			}
+
+			LocalVideoFolder folder =
+					new LocalVideoFolder(cb.getMediaLib(), getCarContext(), dir, videos);
+			PlayableItem p = folder.find(m.uri());
+			if (p != null) s.play(this, p);
 		}
 	}
 
