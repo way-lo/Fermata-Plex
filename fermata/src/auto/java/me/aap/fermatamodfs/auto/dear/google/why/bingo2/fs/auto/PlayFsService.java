@@ -114,6 +114,13 @@ public class PlayFsService extends CarAppService {
 		private Surface attachedSurface;
 		@Nullable
 		private MediaEngine attachedEngine;
+		/** An item we've asked to play that hasn't shown its first picture yet. */
+		@Nullable
+		private PlayableItem pending;
+		@Nullable
+		private String cardKey;
+		private int cardToken;
+		private final Handler handler = new Handler(Looper.getMainLooper());
 
 		FsSession() {
 			getLifecycle().addObserver(this);
@@ -151,8 +158,10 @@ public class PlayFsService extends CarAppService {
 			if (cb == null) return;
 
 			if (i.equals(cb.getCurrentItem())) {
+				pending = null;
 				if (cb.getPlaybackState().getState() == PlaybackStateCompat.STATE_PAUSED) cb.onPlay();
 			} else {
+				pending = i;
 				detachVideo();
 				cb.playItem(i, -1);
 			}
@@ -168,32 +177,33 @@ public class PlayFsService extends CarAppService {
 			this.sc = sc;
 			attachedSurface = null;
 			attachedEngine = null;
+			cardKey = null;
 			updateSurface();
 		}
 
 		@Override
 		public void onSurfaceDestroyed(@NonNull SurfaceContainer sc) {
 			detachVideo();
+			cardToken++;
+			cardKey = null;
 			this.sc = null;
 		}
 
 		@Override
 		public void onVideoMotionGuardChanged(boolean guarded) {
-			boolean changed = this.guarded != guarded;
 			this.guarded = guarded;
 			updateSurface();
-			if (changed && guarded) showGuardMessage();
 		}
 
-		void showGuardMessage() {
-			MediaSessionCallback cb = cb();
-			PlayableItem i = (cb == null) ? null : cb.getCurrentItem();
-			if (!guarded || (play == null) || (i == null) || !i.isVideo()) return;
-			CarToast.makeText(getCarContext(), R.string.video_disabled_while_driving,
-					CarToast.LENGTH_LONG).show();
-		}
+		// What the car screen surface should show, decided on every playback state change:
+		//  - a video that's playing: the video itself;
+		//  - a new item that's still loading (including a dead link that never starts):
+		//    a "Loading..." card, so the previous video's last frame isn't left on screen;
+		//  - a playback error: a "Can't play this" card;
+		//  - audio (radio, music): a card with the station or track name;
+		//  - video while the video-in-motion guard is on: a card saying so.
 
-		/** Puts the right thing on the car screen surface: the video, or a now-playing card. */
+		/** Puts the right thing on the car screen surface (see above). */
 		void updateSurface() {
 			SurfaceContainer c = sc;
 			MediaSessionCallback cb = cb();
@@ -203,24 +213,81 @@ public class PlayFsService extends CarAppService {
 				return;
 			}
 
-			// Never draw on this surface ourselves: once it's been drawn on, the video decoder
-			// can't attach to it any more and playback ends up audio-only.
-			if (guarded) {
-				detachVideo();
+			Context ctx = getCarContext();
+			PlayableItem cur = cb.getCurrentItem();
+			int state = cb.getPlaybackState().getState();
+			PlayableItem target = (pending != null) ? pending : cur;
+			boolean isCurrent = (target != null) && target.equals(cur);
+			String name = (target == null) ? "" : title(target);
+			String loading = ctx.getString(R.string.loading);
+
+			if (isCurrent && (state == PlaybackStateCompat.STATE_ERROR)) {
+				pending = null;
+				showCard(name, ctx.getString(R.string.fs_play_cant_play), null);
+			} else if ((target == null) || !target.isVideo()) {
+				if (isCurrent) pending = null;
+				boolean busy = !isCurrent || (state == PlaybackStateCompat.STATE_BUFFERING) ||
+						(state == PlaybackStateCompat.STATE_CONNECTING) ||
+						(state == PlaybackStateCompat.STATE_NONE);
+				showCard(name, busy ? loading : "", null);
+			} else if (guarded) {
+				showCard(name, ctx.getString(R.string.video_disabled_while_driving), null);
+			} else if (!isCurrent) {
+				showCard(name, loading, null);
+			} else if (pending != null) {
+				// A freshly started video: blank out the previous picture, then attach.
+				pending = null;
+				showCard(name, loading, this::attachVideo);
+			} else {
+				MediaEngine eng = cb.getEngine();
+				if ((attachedSurface != c.getSurface()) || (eng == null) || (eng != attachedEngine)) {
+					attachVideo();
+				}
+			}
+		}
+
+		private void attachVideo() {
+			SurfaceContainer c = sc;
+			MediaSessionCallback cb = cb();
+			if ((play == null) || (c == null) || (c.getSurface() == null) || (cb == null)) return;
+			cardToken++; // cancel any card still waiting to be drawn
+			cardKey = null;
+			cb.setExternalSurface(c.getSurface(), c.getWidth(), c.getHeight());
+			attachedSurface = c.getSurface();
+			attachedEngine = cb.getEngine();
+		}
+
+		/**
+		 * Draws a text card on the surface once the video engine has let go of it (drawing fails
+		 * while it's still attached, so this retries for a couple of seconds), then runs then.
+		 */
+		private void showCard(String title, String status, @Nullable Runnable then) {
+			detachVideo();
+			String key = title + '\n' + status;
+
+			if (key.equals(cardKey)) {
+				if (then != null) then.run();
 				return;
 			}
 
-			PlayableItem i = cb.getCurrentItem();
+			int token = ++cardToken;
+			drawCard(token, key, title, status, then, 0);
+		}
 
-			if ((i != null) && i.isVideo()) {
-				MediaEngine eng = cb.getEngine();
-				if ((attachedSurface != c.getSurface()) || (eng == null) || (eng != attachedEngine)) {
-					cb.setExternalSurface(c.getSurface(), c.getWidth(), c.getHeight());
-					attachedSurface = c.getSurface();
-					attachedEngine = eng;
-				}
+		private void drawCard(int token, String key, String title, String status,
+													@Nullable Runnable then, int attempt) {
+			if (token != cardToken) return;
+			SurfaceContainer c = sc;
+			if ((c == null) || (c.getSurface() == null)) return;
+
+			if (SurfaceCard.draw(c.getSurface(), c.getWidth(), c.getHeight(), title, status)) {
+				cardKey = key;
+				if (then != null) then.run();
+			} else if (attempt < 15) {
+				handler.postDelayed(() -> drawCard(token, key, title, status, then, attempt + 1), 150);
 			} else {
-				detachVideo();
+				Log.d("FS Play: gave up drawing card: ", title);
+				if (then != null) then.run();
 			}
 		}
 
@@ -702,7 +769,6 @@ public class PlayFsService extends CarAppService {
 				playing = cb.isPlaying();
 			}
 			s.updateSurface();
-			s.showGuardMessage();
 		}
 
 		@Override

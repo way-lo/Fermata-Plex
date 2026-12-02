@@ -23,6 +23,7 @@
     <string name="fs_play_next_page">Next page</string>
     <string name="fs_play_empty">Nothing here</string>
     <string name="fs_play_load_failed">Couldn\'t load this folder</string>
+    <string name="fs_play_cant_play">Can\'t play this. The link may be down.</string>
     <string name="fs_play_scale_16_9">Video: 16:9</string>
     <string name="fs_play_scale_fill">Video: fill screen</string>
     <string name="fs_play_scale_best">Video: fit</string>
