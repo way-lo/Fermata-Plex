@@ -28,13 +28,13 @@ import me.aap.utils.log.Log;
 import me.aap.utils.text.TextUtils;
 
 /** Indexes photos and videos from MediaStore across all device folders. */
-final class LocalMediaScanner {
+public final class LocalMediaScanner {
 	private static final long CACHE_MS = 60_000L;
 	private static final String DCIM = "DCIM";
 
 	private static LocalMediaScanner instance;
 
-	static synchronized LocalMediaScanner get(Context context) {
+	public static synchronized LocalMediaScanner get(Context context) {
 		if (instance == null) instance = new LocalMediaScanner(context.getApplicationContext());
 		return instance;
 	}
@@ -64,11 +64,11 @@ final class LocalMediaScanner {
 		return scanning.get();
 	}
 
-	boolean isFresh() {
+	public boolean isFresh() {
 		return (lastScanMs > 0) && ((System.currentTimeMillis() - lastScanMs) < CACHE_MS);
 	}
 
-	synchronized void scan(Runnable onComplete) {
+	public synchronized void scan(Runnable onComplete) {
 		if (onComplete != null) pendingCallbacks.add(onComplete);
 		if (scanning.get()) return;
 		scanning.set(true);
@@ -299,11 +299,11 @@ final class LocalMediaScanner {
 		return Collections.unmodifiableList(new ArrayList<>(videos));
 	}
 
-	synchronized List<File> folderRoots(boolean videos) {
+	public synchronized List<File> folderRoots(boolean videos) {
 		return Collections.unmodifiableList(new ArrayList<>(videos ? videoRoots : photoRoots));
 	}
 
-	synchronized List<FolderEntry> listFolder(File folder, boolean photos, boolean videos) {
+	public synchronized List<FolderEntry> listFolder(File folder, boolean photos, boolean videos) {
 		String key = toFolderKey(folder);
 		if (key == null) return List.of();
 
@@ -331,7 +331,7 @@ final class LocalMediaScanner {
 		}
 	}
 
-	synchronized int countMedia(File folder, boolean photos, boolean videos) {
+	public synchronized int countMedia(File folder, boolean photos, boolean videos) {
 		String key = toFolderKey(folder);
 		if (key == null) return 0;
 		int count = 0;
@@ -379,13 +379,13 @@ final class LocalMediaScanner {
 
 	private static final Comparator<String> BY_PATH = String.CASE_INSENSITIVE_ORDER;
 
-	static final class MediaFile {
-		final Uri uri;
-		final File file;
-		final String name;
-		final boolean video;
-		final long modified;
-		final String folderKey;
+	public static final class MediaFile {
+		public final Uri uri;
+		public final File file;
+		public final String name;
+		public final boolean video;
+		public final long modified;
+		public final String folderKey;
 
 		MediaFile(Uri uri, File file, String name, boolean video, long modified, String folderKey) {
 			this.uri = uri;
@@ -396,12 +396,12 @@ final class LocalMediaScanner {
 			this.folderKey = folderKey;
 		}
 
-		Uri uri() {
+		public Uri uri() {
 			return uri;
 		}
 	}
 
-	static final class FolderEntry {
+	public static final class FolderEntry {
 		private final File folder;
 		private final MediaFile media;
 		private final int count;
@@ -420,24 +420,24 @@ final class LocalMediaScanner {
 			return new FolderEntry(null, media, 0);
 		}
 
-		boolean isFolder() {
+		public boolean isFolder() {
 			return folder != null;
 		}
 
-		String name() {
+		public String name() {
 			if (folder != null) return folder.getName();
 			return (media != null) ? media.name : "";
 		}
 
-		File getFolder() {
+		public File getFolder() {
 			return folder;
 		}
 
-		MediaFile media() {
+		public MediaFile media() {
 			return media;
 		}
 
-		int count() {
+		public int count() {
 			return count;
 		}
 	}

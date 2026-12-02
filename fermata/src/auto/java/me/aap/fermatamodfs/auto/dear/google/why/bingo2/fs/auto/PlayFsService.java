@@ -1,6 +1,16 @@
 package me.aap.fermatamodfs.auto.dear.google.why.bingo2.fs.auto;
 
 import android.content.Context;
+import android.Manifest;
+import android.content.pm.PackageManager;
+import android.os.Build;
+import android.os.Handler;
+import android.os.Looper;
+import androidx.annotation.StringRes;
+import java.io.File;
+import java.util.Comparator;
+import me.aap.fermatamodfs.auto.dear.google.why.bingo2.fs.media.lib.IntentPlayable;
+import me.aap.fermatamodfs.auto.dear.google.why.bingo2.fs.ui.fragment.LocalMediaScanner;
 import android.content.Intent;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
@@ -261,13 +271,33 @@ public class PlayFsService extends CarAppService {
 	}
 
 	// ---------------------------------------------------------------------------------------------
-	// Home: a grid of tiles (Continue, add-ons such as Plex and TV, Folders, Favorites, Playlists).
+	// Home: the same tiles as the phone's main menu (same names, icons and saved order), minus
+	// Gallery and Settings, plus a "Continue" tile for the last played item.
 	// ---------------------------------------------------------------------------------------------
 
+	static final class Tile {
+		final int id;
+		final String label;
+		@DrawableRes
+		final int icon;
+		final int color;
+		final Runnable open;
+
+		Tile(int id, String label, @DrawableRes int icon, int color, Runnable open) {
+			this.id = id;
+			this.label = label;
+			this.icon = icon;
+			this.color = color;
+			this.open = open;
+		}
+	}
+
 	static final class HomeScreen extends Screen {
+		private static final String MENU_PREFS = "home_menu";
+		private static final String PREF_CARD_ORDER = "card_order";
 		private final FsSession s;
 		@Nullable
-		private List<Item> items;
+		private List<Tile> tiles;
 		@Nullable
 		private PlayableItem last;
 
@@ -282,32 +312,81 @@ public class PlayFsService extends CarAppService {
 				MediaSessionCallback cb = (c == null) ? null : c.getMediaSessionCallback();
 				if (cb == null) {
 					if (err != null) Log.e(err, "FS Play: media service unavailable");
-					items = Collections.emptyList();
+					tiles = Collections.emptyList();
 					invalidate();
 					return;
 				}
 
+				Context ctx = getCarContext();
 				DefaultMediaLib lib = (DefaultMediaLib) cb.getMediaLib();
-				List<Item> list = new ArrayList<>();
+				List<Tile> list = new ArrayList<>();
+				list.add(new Tile(R.id.folders_fragment, ctx.getString(R.string.folders),
+						me.aap.utils.R.drawable.folder, WHITE, () -> browse(lib.getFolders())));
+				list.add(new Tile(R.id.favorites_fragment, ctx.getString(R.string.favorites),
+						R.drawable.favorite, WHITE, () -> browse(lib.getFavorites())));
+				list.add(new Tile(R.id.playlists_fragment, ctx.getString(R.string.playlists),
+						R.drawable.playlist, WHITE, () -> browse(lib.getPlaylists())));
+				list.add(new Tile(R.id.video_gallery_fragment, ctx.getString(R.string.video_player),
+						R.drawable.video_outline, WHITE, this::localVideos));
+
 				for (MediaLibAddon a : AddonManager.get().getAddons(MediaLibAddon.class)) {
 					try {
 						if (!a.isRootItemVisible()) continue;
-						Item r = a.getRootItem(lib);
-						if (r != null) list.add(r);
+						Item root = a.getRootItem(lib);
+						if (root == null) continue;
+						int id = a.getAddonId();
+						int color = (id == R.id.plex_fragment) ? PLEX_ORANGE : WHITE;
+						list.add(new Tile(id, ctx.getString(a.getInfo().addonName), a.getInfo().icon,
+								color, () -> open(this, s, root)));
 					} catch (Throwable ex) {
 						Log.e(ex, "FS Play: add-on root failed: ", a);
 					}
 				}
-				list.add(lib.getFolders());
-				list.add(lib.getFavorites());
-				list.add(lib.getPlaylists());
 
+				order(ctx, list);
 				lib.getLastPlayedItem().main().onCompletion((li, err2) -> {
 					last = li;
-					items = list;
+					tiles = list;
 					invalidate();
 				});
 			});
+		}
+
+		/** Uses the order saved by the phone's main menu, else the phone's default order. */
+		private static void order(Context ctx, List<Tile> list) {
+			String saved = ctx.getSharedPreferences(MENU_PREFS, Context.MODE_PRIVATE)
+					.getString(PREF_CARD_ORDER, null);
+			List<Tile> original = new ArrayList<>(list);
+			if ((saved != null) && !saved.isEmpty()) {
+				String[] ids = saved.split(",");
+				list.sort(Comparator.comparingInt(t -> {
+					String v = String.valueOf(t.id);
+					for (int i = 0; i < ids.length; i++) if (v.equals(ids[i])) return i;
+					return ids.length + original.indexOf(t);
+				}));
+			} else {
+				list.sort(Comparator.comparingInt(t -> {
+					int p = priority(t.id);
+					return (p >= 0) ? p : 100 + original.indexOf(t);
+				}));
+			}
+		}
+
+		private static int priority(int id) {
+			if (id == R.id.plex_fragment) return 0;
+			if (id == R.id.tv_fragment) return 1;
+			if (id == R.id.radio_fragment) return 2;
+			return -1;
+		}
+
+		private void browse(BrowsableItem dir) {
+			open(this, s, dir);
+		}
+
+		private void localVideos() {
+			List<Level<File>> path = new ArrayList<>(1);
+			path.add(new Level<>(null, 0));
+			getScreenManager().push(new LocalVideosScreen(s, path));
 		}
 
 		@NonNull
@@ -316,8 +395,8 @@ public class PlayFsService extends CarAppService {
 			Context ctx = getCarContext();
 			GridTemplate.Builder b = new GridTemplate.Builder()
 					.setTitle(ctx.getString(R.string.app_name_auto)).setHeaderAction(Action.APP_ICON);
-			List<Item> items = this.items;
-			if (items == null) return b.setLoading(true).build();
+			List<Tile> tiles = this.tiles;
+			if (tiles == null) return b.setLoading(true).build();
 
 			int max = limit(ctx, ConstraintManager.CONTENT_LIMIT_TYPE_GRID, 18);
 			ItemList.Builder l = new ItemList.Builder();
@@ -330,10 +409,9 @@ public class PlayFsService extends CarAppService {
 				n++;
 			}
 
-			for (Item i : items) {
+			for (Tile t : tiles) {
 				if (n++ >= max) break;
-				int color = (i.getIcon() == R.drawable.plex) ? PLEX_ORANGE : WHITE;
-				l.addItem(tile(ctx, title(i), i.getIcon(), color, () -> open(this, s, i)));
+				l.addItem(tile(ctx, t.label, t.icon, t.color, t.open));
 			}
 
 			l.setNoItemsMessage(ctx.getString(R.string.fs_play_empty));
@@ -350,8 +428,8 @@ public class PlayFsService extends CarAppService {
 
 	static void open(Screen from, FsSession s, Item i) {
 		if (i instanceof BrowsableItem) {
-			List<Level> path = new ArrayList<>(1);
-			path.add(new Level((BrowsableItem) i, 0));
+			List<Level<BrowsableItem>> path = new ArrayList<>(1);
+			path.add(new Level<>((BrowsableItem) i, 0));
 			from.getScreenManager().push(new BrowseScreen(s, path));
 		} else if (i instanceof PlayableItem) {
 			s.play(from, (PlayableItem) i);
@@ -359,29 +437,31 @@ public class PlayFsService extends CarAppService {
 	}
 
 	// ---------------------------------------------------------------------------------------------
-	// Browse: one Android Auto list per folder. Going into a folder replaces this screen instead of
-	// stacking a new one, so deep libraries (Plex shows > seasons > episodes) never hit Android
-	// Auto's limit on how many screens a task may stack. Back goes up one folder (or one page).
+	// Lists: one Android Auto list per folder. Going into a folder replaces the list screen instead
+	// of stacking a new one, so deep libraries (Plex shows > seasons > episodes) never hit Android
+	// Auto's limit on how many screens a task may stack. Back goes up one page or one folder.
 	// ---------------------------------------------------------------------------------------------
 
-	static final class Level {
-		final BrowsableItem dir;
+	static final class Level<N> {
+		@Nullable
+		final N node;
 		final int page;
 
-		Level(BrowsableItem dir, int page) {
-			this.dir = dir;
+		Level(@Nullable N node, int page) {
+			this.node = node;
 			this.page = page;
 		}
 	}
 
-	static final class BrowseScreen extends Screen {
-		private final FsSession s;
-		private final List<Level> path;
+	abstract static class PagedScreen<N, C> extends Screen {
+		final FsSession s;
+		final List<Level<N>> path;
 		@Nullable
-		private List<Item> children;
-		private boolean failed;
+		private List<C> children;
+		@StringRes
+		private int emptyMsg = R.string.fs_play_empty;
 
-		BrowseScreen(FsSession s, List<Level> path) {
+		PagedScreen(FsSession s, List<Level<N>> path) {
 			super(s.getCarContext());
 			this.s = s;
 			this.path = path;
@@ -392,29 +472,32 @@ public class PlayFsService extends CarAppService {
 							back();
 						}
 					});
-			load();
 		}
 
-		private Level level() {
+		Level<N> level() {
 			return path.get(path.size() - 1);
 		}
 
-		private void load() {
-			level().dir.<Item>getChildren().main().onCompletion((list, err) -> {
-				if (err != null) {
-					Log.e(err, "FS Play: failed to load ", level().dir);
-					failed = true;
-				}
-				children = (list == null) ? Collections.emptyList() : list;
-				invalidate();
-			});
+		/** Called once the children are loaded; must run on the main thread. */
+		void setChildren(@Nullable List<C> children, @StringRes int emptyMsg) {
+			this.children = (children == null) ? Collections.emptyList() : children;
+			this.emptyMsg = emptyMsg;
+			invalidate();
 		}
 
-		private void back() {
-			Level l = level();
+		abstract String title(@Nullable N node);
+
+		/** Returns null to skip this child. */
+		@Nullable
+		abstract Row row(Context ctx, C child);
+
+		abstract PagedScreen<N, C> create(List<Level<N>> path);
+
+		void back() {
+			Level<N> l = level();
 			if (l.page > 0) {
-				List<Level> p = new ArrayList<>(path);
-				p.set(p.size() - 1, new Level(l.dir, l.page - 1));
+				List<Level<N>> p = new ArrayList<>(path);
+				p.set(p.size() - 1, new Level<>(l.node, l.page - 1));
 				replace(p);
 			} else if (path.size() > 1) {
 				replace(new ArrayList<>(path.subList(0, path.size() - 1)));
@@ -423,25 +506,23 @@ public class PlayFsService extends CarAppService {
 			}
 		}
 
-		private void enter(BrowsableItem dir) {
-			Level l = level();
-			List<Level> p = new ArrayList<>(path.size() + 1);
+		void enter(N node) {
+			List<Level<N>> p = new ArrayList<>(path.size() + 1);
 			p.addAll(path);
-			p.set(p.size() - 1, new Level(l.dir, l.page));
-			p.add(new Level(dir, 0));
+			p.add(new Level<>(node, 0));
 			replace(p);
 		}
 
 		private void nextPage() {
-			Level l = level();
-			List<Level> p = new ArrayList<>(path);
-			p.set(p.size() - 1, new Level(l.dir, l.page + 1));
+			Level<N> l = level();
+			List<Level<N>> p = new ArrayList<>(path);
+			p.set(p.size() - 1, new Level<>(l.node, l.page + 1));
 			replace(p);
 		}
 
-		private void replace(List<Level> p) {
+		private void replace(List<Level<N>> p) {
 			ScreenManager sm = getScreenManager();
-			sm.push(new BrowseScreen(s, p));
+			sm.push(create(p));
 			sm.remove(this);
 		}
 
@@ -449,11 +530,12 @@ public class PlayFsService extends CarAppService {
 		@Override
 		public Template onGetTemplate() {
 			Context ctx = getCarContext();
-			Level lvl = level();
-			List<Item> children = this.children;
+			Level<N> lvl = level();
+			List<C> children = this.children;
+			String title = title(lvl.node);
 			ListTemplate.Builder b = new ListTemplate.Builder().setHeaderAction(Action.BACK);
 
-			if (children == null) return b.setTitle(title(lvl.dir)).setLoading(true).build();
+			if (children == null) return b.setTitle(title).setLoading(true).build();
 
 			int limit = limit(ctx, ConstraintManager.CONTENT_LIMIT_TYPE_LIST, 100);
 			boolean paged = children.size() > limit;
@@ -463,27 +545,12 @@ public class PlayFsService extends CarAppService {
 			int start = page * per;
 			int end = Math.min(start + per, children.size());
 
-			b.setTitle(paged ? title(lvl.dir) + " (" + (page + 1) + "/" + pages + ")" : title(lvl.dir));
-
-			MediaSessionCallback cb = s.cb();
-			PlayableItem current = (cb == null) ? null : cb.getCurrentItem();
+			b.setTitle(paged ? title + " (" + (page + 1) + "/" + pages + ")" : title);
 			ItemList.Builder l = new ItemList.Builder();
 
 			for (int idx = start; idx < end; idx++) {
-				Item i = children.get(idx);
-				Row.Builder r = new Row.Builder().setTitle(title(i))
-						.setImage(icon(ctx, i.getIcon(), WHITE));
-				if (i instanceof BrowsableItem) {
-					BrowsableItem dir = (BrowsableItem) i;
-					r.setBrowsable(true).setOnClickListener(() -> enter(dir));
-				} else if (i instanceof PlayableItem) {
-					PlayableItem pi = (PlayableItem) i;
-					if (pi.equals(current)) r.addText(ctx.getString(R.string.current_track));
-					r.setOnClickListener(() -> s.play(this, pi));
-				} else {
-					continue;
-				}
-				l.addItem(r.build());
+				Row r = row(ctx, children.get(idx));
+				if (r != null) l.addItem(r);
 			}
 
 			if (end < children.size()) {
@@ -492,9 +559,142 @@ public class PlayFsService extends CarAppService {
 						.setOnClickListener(this::nextPage).build());
 			}
 
-			l.setNoItemsMessage(ctx.getString(failed ? R.string.fs_play_load_failed :
-					R.string.fs_play_empty));
+			l.setNoItemsMessage(ctx.getString(emptyMsg));
 			return b.setSingleList(l.build()).build();
+		}
+	}
+
+	/** Fermata's library: folders, favorites, playlists and add-ons (Plex, TV, Radio...). */
+	static final class BrowseScreen extends PagedScreen<BrowsableItem, Item> {
+
+		BrowseScreen(FsSession s, List<Level<BrowsableItem>> path) {
+			super(s, path);
+			BrowsableItem dir = level().node;
+			if (dir == null) {
+				setChildren(null, R.string.fs_play_empty);
+				return;
+			}
+			dir.<Item>getChildren().main().onCompletion((list, err) -> {
+				if (err != null) Log.e(err, "FS Play: failed to load ", dir);
+				setChildren(list, (err != null) ? R.string.fs_play_load_failed : R.string.fs_play_empty);
+			});
+		}
+
+		@Override
+		String title(@Nullable BrowsableItem node) {
+			return (node == null) ? "" : PlayFsService.title(node);
+		}
+
+		@Override
+		PagedScreen<BrowsableItem, Item> create(List<Level<BrowsableItem>> path) {
+			return new BrowseScreen(s, path);
+		}
+
+		@Nullable
+		@Override
+		Row row(Context ctx, Item i) {
+			Row.Builder r = new Row.Builder().setTitle(PlayFsService.title(i))
+					.setImage(icon(ctx, i.getIcon(), WHITE));
+			if (i instanceof BrowsableItem) {
+				BrowsableItem dir = (BrowsableItem) i;
+				r.setBrowsable(true).setOnClickListener(() -> enter(dir));
+			} else if (i instanceof PlayableItem) {
+				PlayableItem pi = (PlayableItem) i;
+				MediaSessionCallback cb = s.cb();
+				if ((cb != null) && pi.equals(cb.getCurrentItem())) {
+					r.addText(ctx.getString(R.string.current_track));
+				}
+				r.setOnClickListener(() -> s.play(this, pi));
+			} else {
+				return null;
+			}
+			return r.build();
+		}
+	}
+
+	/** The phone's "Video Player": videos found anywhere on the device, by folder. */
+	static final class LocalVideosScreen extends PagedScreen<File, Object> {
+
+		LocalVideosScreen(FsSession s, List<Level<File>> path) {
+			super(s, path);
+			Context ctx = getCarContext();
+			if (!hasVideoPermission(ctx)) {
+				setChildren(null, R.string.use_phone_to_grant_perm);
+				return;
+			}
+			LocalMediaScanner scanner = LocalMediaScanner.get(ctx);
+			if (scanner.isFresh()) {
+				list(scanner);
+			} else {
+				Handler h = new Handler(Looper.getMainLooper());
+				scanner.scan(() -> h.post(() -> list(scanner)));
+			}
+		}
+
+		private void list(LocalMediaScanner scanner) {
+			File folder = level().node;
+			List<Object> children = new ArrayList<>();
+			if (folder == null) {
+				children.addAll(scanner.folderRoots(true));
+				setChildren(children, R.string.gallery_no_folders);
+			} else {
+				children.addAll(scanner.listFolder(folder, false, true));
+				setChildren(children, R.string.gallery_empty);
+			}
+		}
+
+		private static boolean hasVideoPermission(Context ctx) {
+			String perm = (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) ?
+					Manifest.permission.READ_MEDIA_VIDEO : Manifest.permission.READ_EXTERNAL_STORAGE;
+			return ContextCompat.checkSelfPermission(ctx, perm) == PackageManager.PERMISSION_GRANTED;
+		}
+
+		@Override
+		String title(@Nullable File node) {
+			return (node == null) ? getCarContext().getString(R.string.video_player) : node.getName();
+		}
+
+		@Override
+		PagedScreen<File, Object> create(List<Level<File>> path) {
+			return new LocalVideosScreen(s, path);
+		}
+
+		@Nullable
+		@Override
+		Row row(Context ctx, Object child) {
+			File folder;
+			LocalMediaScanner.MediaFile media;
+
+			if (child instanceof File) {
+				folder = (File) child;
+				media = null;
+			} else if (child instanceof LocalMediaScanner.FolderEntry) {
+				LocalMediaScanner.FolderEntry e = (LocalMediaScanner.FolderEntry) child;
+				folder = e.isFolder() ? e.getFolder() : null;
+				media = e.isFolder() ? null : e.media();
+			} else {
+				return null;
+			}
+
+			if (folder != null) {
+				return new Row.Builder().setTitle(TextUtils.isEmpty(folder.getName()) ? "/" :
+								folder.getName()).setImage(icon(ctx, me.aap.utils.R.drawable.folder, WHITE))
+						.setBrowsable(true).setOnClickListener(() -> enter(folder)).build();
+			}
+
+			if ((media == null) || !media.video) return null;
+			LocalMediaScanner.MediaFile m = media;
+			return new Row.Builder().setTitle(TextUtils.isEmpty(m.name) ? "…" : m.name)
+					.setImage(icon(ctx, R.drawable.video, WHITE))
+					.setOnClickListener(() -> playLocal(m)).build();
+		}
+
+		private void playLocal(LocalMediaScanner.MediaFile m) {
+			MediaSessionCallback cb = s.cb();
+			if (cb == null) return;
+			IntentPlayable p = new IntentPlayable(cb.getMediaLib(), getCarContext(), m.uri(), true);
+			p.setVideoScalePref(MediaPrefs.SCALE_BEST);
+			s.play(this, p);
 		}
 	}
 

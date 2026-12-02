@@ -24,17 +24,23 @@ public class IntentPlayable extends PlayableItemBase {
 	}
 
 	public IntentPlayable(MainActivityDelegate a, Uri u, @Nullable Boolean isVideo) {
+		this(a.getLib(), a.getContext(), u, isVideo);
+	}
+
+	/** For callers without an activity, such as the Android Auto screens. */
+	public IntentPlayable(MediaLib lib, android.content.Context ctx, Uri u,
+												@Nullable Boolean isVideo) {
 		super("intent://" + md5(u.toString()), new ExtRoot("intent_root", null) {
 			@NonNull
 			@Override
 			public MediaLib getLib() {
-				return a.getLib();
+				return lib;
 			}
 		}, GenericFileSystem.getInstance().create(Rid.create(u)));
 		if (isVideo != null) {
 			video = isVideo;
 		} else {
-			String mime = a.getContext().getContentResolver().getType(u);
+			String mime = ctx.getContentResolver().getType(u);
 			video = (mime == null) || mime.startsWith("video/");
 		}
 	}
