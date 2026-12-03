@@ -1077,7 +1077,15 @@ public class MediaSessionCallback extends MediaSessionCompat.Callback
 			}
 
 			return getNextPlayable(i).then(this::prepareItem).then(next -> {
-				if (next != null) {
+				if ((next != null) && (externalSurface != null) && next.isVideo()) {
+					// On the car screen, start the next video the same way as one picked from the
+					// list: stop completely (releasing the decoder and the surface), then play the
+					// next item without a surface; the car UI attaches the surface once it's free.
+					// Handing the still-busy surface straight to the next video's decoder left Pixel
+					// camera (HEVC) videos after the first one audio-only.
+					onStop(false);
+					playItem(next, -1);
+				} else if (next != null) {
 					skipTo(true, next);
 				} else {
 					onStop(false);
@@ -1276,9 +1284,7 @@ public class MediaSessionCallback extends MediaSessionCompat.Callback
 		if ((eng != null) && (externalSurface != null) && i.isVideo() && (current != null) &&
 				!current.equals(i)) {
 			// Rendering onto an external surface (the Android Auto car screen): start the next
-			// video on a fresh engine rather than reusing the current one. Reused engines left
-			// HDR camera videos audio-only on the car screen, while a fresh engine (as used when
-			// a video is picked directly) shows them fine.
+			// video on a fresh engine rather than reusing the current one.
 			eng.stop();
 			eng.close();
 			engine = eng = null;
