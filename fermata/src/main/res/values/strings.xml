@@ -9,16 +9,16 @@
     <string name="gallery_no_folders">No media folders found.</string>
     <string name="gallery_empty">No photos or videos found on this device.</string>
     <string name="video_player">Video Player</string>
-    <string name="app_name_mobile_release" translatable="false">Fermata Xtream</string>
-    <string name="app_name_auto_release" translatable="false">Fermata Xtream</string>
-    <string name="app_name_mobile_debug" translatable="false">Debug Fermata Xtream</string>
-    <string name="app_name_auto_debug" translatable="false">Debug Fermata Xtream</string>
-    <string name="mirror_service_name_release" translatable="false">Fermata Mirror</string>
-    <string name="mirror_service_name_debug" translatable="false">Debug Fermata Mirror</string>
-    <string name="mirror_fs_service_name_release" translatable="false">FS Fermata Mirror</string>
-    <string name="mirror_fs_service_name_debug" translatable="false">Debug FS Fermata Mirror</string>
-    <string name="play_fs_service_name_release" translatable="false">FS Fermata Play</string>
-    <string name="play_fs_service_name_debug" translatable="false">Debug FS Fermata Play</string>
+    <string name="app_name_mobile_release" translatable="false">Fermata Plex</string>
+    <string name="app_name_auto_release" translatable="false">Fermata Plex</string>
+    <string name="app_name_mobile_debug" translatable="false">Debug Fermata Plex</string>
+    <string name="app_name_auto_debug" translatable="false">Debug Fermata Plex</string>
+    <string name="mirror_service_name_release" translatable="false">Fermata Plex Mirror Classic</string>
+    <string name="mirror_service_name_debug" translatable="false">Debug Fermata Plex Mirror Classic</string>
+    <string name="mirror_fs_service_name_release" translatable="false">Fermata Plex Mirror</string>
+    <string name="mirror_fs_service_name_debug" translatable="false">Debug Fermata Plex Mirror</string>
+    <string name="play_fs_service_name_release" translatable="false">Fermata Plex</string>
+    <string name="play_fs_service_name_debug" translatable="false">Debug Fermata Plex</string>
     <string name="fs_play_continue">Continue</string>
     <string name="fs_play_next_page">Next page</string>
     <string name="fs_play_empty">Nothing here</string>
@@ -28,9 +28,9 @@
     <string name="fs_play_scale_fill">Video: fill screen</string>
     <string name="fs_play_scale_best">Video: fit</string>
     <string name="media_service_name_mobile_release" translatable="false">@string/app_name_mobile_release</string>
-    <string name="media_service_name_auto_release" translatable="false">Fermata Media Service</string>
+    <string name="media_service_name_auto_release" translatable="false">Fermata Plex Media</string>
     <string name="media_service_name_mobile_debug" translatable="false">@string/app_name_mobile_debug</string>
-    <string name="media_service_name_auto_debug" translatable="false">Debug Fermata Media Service</string>
+    <string name="media_service_name_auto_debug" translatable="false">Debug Fermata Plex Media</string>
     <string name="engine_mp_name" translatable="false">MediaPlayer</string>
     <string name="engine_exo_name" translatable="false">ExoPlayer</string>
     <string name="engine_vlc_name" translatable="false">VLC</string>
@@ -414,11 +414,11 @@
     <string name="open_log">Open log file</string>
     <string name="unlock_phone_and_grant">Unlock the phone and grant the requested permissions.</string>
     <string name="screen_capture_rejected">Screen capture request rejected.</string>
-    <string name="enable_overlay_permission">Enable display over other apps for Fermata Xtream.</string>
-    <string name="enable_write_settings_permission">Allow Fermata Xtream to change system settings.</string>
-    <string name="enable_accessibility_permission">Enable the Fermata Xtream accessibility service for mirror controls.</string>
-    <string name="select_screen_capture_mode">Allow full-screen capture for FS Fermata Mirror.</string>
-    <string name="accessibility_dsc">The accessibility service is used by Fermata Mirror to simulate touch screen events.</string>
+    <string name="enable_overlay_permission">Enable display over other apps for Fermata Plex.</string>
+    <string name="enable_write_settings_permission">Allow Fermata Plex to change system settings.</string>
+    <string name="enable_accessibility_permission">Enable the Fermata Plex accessibility service for mirror controls.</string>
+    <string name="select_screen_capture_mode">Allow full-screen capture for Fermata Plex Mirror.</string>
+    <string name="accessibility_dsc">The accessibility service is used by Fermata Plex Mirror to simulate touch screen events.</string>
     <string name="accessibility_disclosure_title">Accessibility service</string>
     <string name="accessibility_disclosure">Fermata uses Android Accessibility Service for the mobile mirror/control feature. It simulates touch gestures, Back/Home actions, and button clicks requested by the user. Fermata does not collect, store, upload, or share screen content or personal data through this service.</string>
     <string name="media_projection_action_text">Start now</string>

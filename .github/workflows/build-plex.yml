@@ -79,7 +79,7 @@ jobs:
           unzip -o -q "$apk" 'classes*.dex' -d dexcheck
           grep -l -a "PlexAddon" dexcheck/*.dex
           grep -c -a "plex.tv/api/v2/pins" dexcheck/*.dex || true
-          mv "$apk" "dist/fermata-xtream-plex-arm64-${GITHUB_SHA::7}${{ steps.sfx.outputs.tag }}.apk"
+          mv "$apk" "dist/fermata-plex-arm64-${GITHUB_SHA::7}${{ steps.sfx.outputs.tag }}.apk"
           ls -la dist
 
       - name: Publish release
@@ -93,7 +93,7 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: fermata-xtream-plex-arm64
+          name: fermata-plex-arm64
           path: dist/*.apk
           if-no-files-found: error
           retention-days: 30
