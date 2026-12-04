@@ -2,7 +2,7 @@ name: Build Plex APK
 
 on:
   push:
-    branches: [plex]
+    branches: [main]
   workflow_dispatch:
     inputs:
       app_id_sfx:
