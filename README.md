@@ -1,85 +1,102 @@
-# Fermata Xtream Free (Mod) - Discontinued
+# Fermata Plex
 
-## Scam Warning
-Fermata Xtream Free is free. If you paid for this app, you were scammed.
+A personal fork of [Fermata Xtream](https://github.com/malebuffy/Fermata-Xtream) (itself a fork of [Fermata Media Player](https://github.com/AndreyPavlenko/Fermata)). It adds a built-in **Plex** client and a **full-screen Android Auto app** that works well on cars with only a rotary knob.
 
-## What This Is
-Fermata Xtream begun as a modded fork of **Fermata Media Player** focused on improving IPTV use with Xtream account support inside the TV addon. 
+> **Not affiliated with Plex Inc., Google, or the Fermata / Fermata Xtream developers.** This is a hobby build for personal use. It isn't on Google Play. If anyone charged you for it, you were scammed.
 
-Original project: https://github.com/AndreyPavlenko/Fermata
+---
 
-## Build
-`./build.sh`
-# or on Windows:
-`./build.ps1`
+## What it does
 
+### Plex
+- **Sign in either way:**
+  - Through the Plex website with a PIN, which works even with the phone mounted in the car.
+  - By pasting a Plex token in Settings.
+- **Browse your servers:** offline servers are skipped, and the fastest connection is picked automatically (local, then remote, then relay).
+- **Libraries,** with **Continue Watching** and **Recently Added** for each one.
+- **Direct play** of video and music: no server-side transcoding.
 
-Artifacts are written to dist/ as Fermata-free-*.
+### Android Auto (FS Play)
+A full-screen car app built on Android Auto's own screens, so the **knob, press and Back button work natively** and the selected item is always highlighted.
 
-## Main Mods in This Fork
+- **Home:** a grid of tiles in the same order as the phone's main menu: Continue, Plex, TV, Radio, Video Player, plus Folders, Favorites and Playlists when they have content.
+- **Browsing:** Android Auto lists. Back goes up one level. Long lists are paged.
+- **Playback:**
+  - Video fills the screen, with play/pause, rewind, fast-forward, stop and a picture-fit button (16:9 / fill / fit).
+  - Back stops playback and returns to the list.
+  - Video continues to the next item in the folder.
+- **Status screens** between items: *Loading…*, *Can't play this*, and the station or track name for radio and music.
+- **Keeps the car on this app's audio** after you stop, instead of letting the car jump back to its own radio.
+- **Honors the "video in motion" setting** from the phone app.
 
-### Xtream account integration (TV addon)
-- Added direct Xtream account mode in TV source add/edit flow.
-- Supports importing content types:
-	- Channels
-	- Movies
-	- Series
-- Supports server URL + username/password and parsing credentials from full player_api.php URLs.
-- Added retries/fallback handling for unstable provider responses.
+### Kept from Fermata Xtream
+- **IPTV / M3U TV and radio:** includes the built-in free lists and a **Restore Free-TV channels** button for when an imported backup loses them.
+- **Local files:** **Video Player** (all videos on the phone, by folder) and **Folders** (folders and network shares you add).
 
-### Series playback improvements
-- Series items open like normal list entries (same flow as movies/channels).
-- Added season selection dialog with filtered episodes.
-- Recently played folder for Xtream movies/series sources.
+### Phone UI
+- **Selected-tile highlight color** for the main menu: a color wheel with presets, solid fill or outline.
 
-### Xtream catch-up / EPG
-- Catch-up menu for Xtream live channels when the provider exposes catch-up data.
-- Opens archive playback from the channel context menu.
+---
 
-### Manual source refresh workflow
-- Added source-level **Refresh** in TV source long-press context menu.
-- Refresh is manual and source-specific.
-- Added progress dialog updates during refresh/import.
+## Installing
 
-### Performance and stability work
-- Improved Xtream playlist generation and refresh behavior for large datasets.
-- Added cache-clear/reload flow to reduce stale or duplicated source state after refresh.
+1. Download the latest `fermata-xtream-plex-arm64-*.apk` from [Releases](../../releases). Builds are for **arm64** phones.
+2. Install it with **[UnknownAuto](https://github.com/GitMag/UnknownAuto)**, not a normal tap-to-install. Android Auto only lists sideloaded car apps that it believes came from Google Play, and UnknownAuto takes care of that.
+3. **Updates:** install each new APK through UnknownAuto again. Updates install over the old version and keep your settings and Plex sign-in.
 
-### YouTube SponsorBlock
-- Optional SponsorBlock integration for YouTube (disabled by default).
-- Skips crowd-sourced segments (sponsor, intro/outro, self-promo, interaction reminders, etc.).
-- Per-category toggles in YouTube addon settings.
-- Fetches segment data from sponsor.ajay.app for the current video.
+In Android Auto, open **FS Fermata Play**. (FS Fermata Mirror is the original screen-mirroring entry.)
 
-### YouTube auto highest quality
-- Optional setting to auto-select the highest available YouTube playback quality (disabled by default).
-- Applies when a new video starts; can be turned off without restarting the activity.
+### Signing in to Plex
+On the phone, open the **Plex** tile, then either:
+- **Sign in with Plex:** tap **+** and approve the PIN in the browser, or
+- **Paste a token:** use **Settings → Plex**.
 
-### Opus-MT subtitle translator
-- Added Opus-MT as an optional on-device subtitle translation engine (ONNX Runtime).
-- Available alongside existing ML Kit translator in SubGen / translation settings.
-- Supports many language pairs via downloadable models (cached locally).
-- Model cleanup option to delete other downloaded translation models from cache.
-- Default translator remains ML Kit for existing setups.
+---
 
-### Mirror / Android Auto improvements
-- Simplified FS Fermata Mirror permission flow (step-by-step prompts).
-- Video motion / speed guard for safer video presentation while driving.
-- Media service Bluetooth auto-start helper for Android Auto connections.
+## Using it in the car
 
-### UI/branding changes
-- App name changed to ** Fermata Xtream **.
-- About page updated for Xtream account support.
+| Control | Action |
+|---|---|
+| Turn or nudge the knob | Move between tiles, rows or buttons |
+| Press the knob | Open or play the selected item, or activate the selected button |
+| Back | Go up one level. During playback, stop and return to the list |
 
-## Upstream updates & fixes (from Fermata 2.0.1)
-Ported from upstream without changing existing fork behavior:
+Video is blocked while driving unless you allow it under **Settings → Video settings → Video in motion** in the phone app.
 
-- **Library updates:** media3 1.10.1, Material 1.14.0, AndroidX Core 1.19.0, Media 1.8.0, WebKit 1.16.0, Guava 33.6.0, libVLC 3.7.2.
-- **Audio:** disable Virtualizer on Android 15+ (API 35+) where it is unsupported.
-- **Media service:** safer notification receiver registration.
-- **YouTube:** do not redirect 	v.youtube.com into the main YouTube addon.
-- **Playback:** play from beginning when an item is tapped to start.
+---
 
-## Notes
-- This repository is a modification/fork and is not the original upstream project.
-- Respect upstream licensing and attribution.
+## Known issues
+- **Plex fast-forward:** it can appear to do nothing with the default 5-second step. The default player snaps to the previous keyframe. Raising the rewind/fast-forward step in Settings may help. Under investigation.
+- **Dead IPTV channels** can show *Loading…* for a while before *Can't play this*. The app retries and tries a second player first.
+- **The original Fermata projection entry** ("Fermata Xtream", the phone UI shown inside Android Auto) doesn't appear when installed this way. Use FS Fermata Play.
+
+---
+
+## Building
+
+Builds run on **GitHub Actions** (`.github/workflows/build-plex.yml`) on every push to the `plex` branch. Each run publishes a prerelease with the APK.
+
+**Manual runs** can set:
+- `app_id_sfx`: the package-name suffix (default `.plex`; empty means the original package name).
+- `app_id`: a different base package name, for test builds.
+
+**To build locally,** you need JDK 21, Android SDK, NDK `29.0.14206865` and CMake `4.1.2`:
+
+```sh
+NO_GS=true ./gradlew :fermata:packageAutoReleaseUniversalApk \
+  -PABI=arm64-v8a -PAPP_ID_SFX=.plex -Pfree=true
+```
+
+**Where the code lives:**
+- Plex add-on: `modules/plex/`
+- Android Auto screens: `fermata/src/auto/.../auto/PlayFsService.java` and `SurfaceCard.java`
+
+---
+
+## Credits and license
+- **[Fermata Media Player](https://github.com/AndreyPavlenko/Fermata)** by Andrey Pavlenko: the media player this is built on.
+- **[Fermata Xtream](https://github.com/malebuffy/Fermata-Xtream)** by malebuffy: the Xtream / IPTV, mirroring and full-screen Android Auto work this fork starts from.
+
+Licensed under the **GNU GPL v3**, like the projects it's based on. See [LICENSE](LICENSE).
+
+*Plex is a trademark of Plex, Inc. Android Auto is a trademark of Google LLC.*
