@@ -86,7 +86,7 @@ NO_GS=true ./gradlew :fermata:packageAutoReleaseUniversalApk \
   -PABI=arm64-v8a -PAPP_ID_SFX=.plex -Pfree=true
 ```
 
-**Left out of the build:** on-device subtitle generation (Whisper), subtitle translation (Opus-MT, ML Kit), and the web browser / YouTube and ChatGPT add-ons. Dropping the subtitle features cuts about 65 MB from the APK; the others are tiny. Their settings and menu entries are hidden too. Pass `-PEXCLUDE_MODULES=` (empty) to build them back in, or name your own comma-separated list of modules to skip.
+**Left out of the build:** on-device subtitle generation (Whisper), subtitle translation (Opus-MT, ML Kit) and the Felex language-learning add-on. Dropping the subtitle features cuts about 65 MB from the APK. Their settings and menu entries are hidden too. Pass `-PEXCLUDE_MODULES=` (empty) to build them back in, or name your own comma-separated list of modules to skip.
 
 **Where the code lives:**
 - Plex add-on: `modules/plex/`

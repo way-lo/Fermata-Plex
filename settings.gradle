@@ -31,11 +31,11 @@ include ':utils'
 project(':utils').projectDir = file('depends/utils')
 
 // Modules left out of the build. Default: on-device subtitle generation (whisper), subtitle
-// translation (opusmt, mlkit; ~65 MB of native libraries together), and the web browser /
-// YouTube (web) and ChatGPT (chat) add-ons.
+// translation (opusmt, mlkit; ~65 MB of native libraries together) and the Felex
+// language-learning add-on (felex).
 // Override with -PEXCLUDE_MODULES=a,b (or an empty value to build everything).
 def excludeProp = gradle.startParameter.projectProperties.get('EXCLUDE_MODULES')
-gradle.ext.excludedModules = ((excludeProp != null) ? excludeProp : 'whisper,opusmt,mlkit,web,chat')
+gradle.ext.excludedModules = ((excludeProp != null) ? excludeProp : 'whisper,opusmt,mlkit,felex')
         .split(',').collect { it.trim() }.findAll { !it.isEmpty() }
 
 file('modules').eachDir {
