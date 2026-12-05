@@ -862,14 +862,7 @@
             </intent-filter>
         </service>
 
-        <service
-            android:name="me.aap.fermatamodfs.auto.dear.google.why.bingo2.fs.service.SpeechRecognitionService"
-            android:exported="false"
-            android:permission="android.permission.BIND_VOICE_INTERACTION">
-            <intent-filter>
-                <action android:name="android.speech.RecognitionService"/>
-            </intent-filter>
-        </service>
+        <!-- SpeechRecognitionService (Whisper-based) removed: the whisper module isn't built. -->
 
         <receiver
             android:name="androidx.media.session.MediaButtonReceiver"

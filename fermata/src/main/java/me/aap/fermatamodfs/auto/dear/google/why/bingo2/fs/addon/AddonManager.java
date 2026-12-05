@@ -47,7 +47,7 @@ public class AddonManager extends BasicEventBroadcaster<AddonManager.Listener>
 
 	public AddonManager(PreferenceStore store) {
 		for (AddonInfo i : BuildConfig.ADDONS) {
-			if (!store.getBooleanPref(i.enabledPref)) continue;
+			if (i.locked || !store.getBooleanPref(i.enabledPref)) continue;
 			try {
 				FermataAddon a = (FermataAddon) Class.forName(i.className).newInstance();
 				add(a);
@@ -75,6 +75,9 @@ public class AddonManager extends BasicEventBroadcaster<AddonManager.Listener>
 		var a = getAddon(moduleOrClassName);
 		if (a != null) return completed(a);
 		var info = FermataAddon.findAddonInfo(moduleOrClassName);
+		if (info.locked) {
+			return failed(new UnsupportedOperationException("Not in this build: " + moduleOrClassName));
+		}
 		var prefs = FermataApplication.get().getPreferenceStore();
 		if (!prefs.getBooleanPref(info.enabledPref)) prefs.applyBooleanPref(info.enabledPref, true);
 		install(info);
@@ -142,6 +145,7 @@ public class AddonManager extends BasicEventBroadcaster<AddonManager.Listener>
 	@Override
 	public void onPreferenceChanged(PreferenceStore store, List<PreferenceStore.Pref<?>> prefs) {
 		for (AddonInfo i : BuildConfig.ADDONS) {
+			if (i.locked) continue;
 			if (prefs.contains(i.enabledPref)) {
 				if (store.getBooleanPref(i.enabledPref)) install(i);
 				else uninstall(i);

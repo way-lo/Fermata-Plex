@@ -21,6 +21,12 @@ public class AddonInfo implements Comparable<AddonInfo> {
 	public final int icon;
 	public final int order;
 	public final boolean hasSettings;
+	/**
+	 * Off and hidden: declared with {@code enabled: false} and {@code hasSettings: false}, so the
+	 * user can't switch it on. Used for features whose modules are left out of the build; such an
+	 * add-on is never loaded or installed, whatever an old saved preference says.
+	 */
+	public final boolean locked;
 	public String[] depends;
 	public final PreferenceStore.Pref<BooleanSupplier> enabledPref;
 
@@ -32,6 +38,7 @@ public class AddonInfo implements Comparable<AddonInfo> {
 		this.icon = icon;
 		this.order = (order == null) ? 1000 : order;
 		this.hasSettings = (hasSettings == null) || hasSettings;
+		this.locked = Boolean.FALSE.equals(enabled) && Boolean.FALSE.equals(hasSettings);
 		this.depends = CollectionUtils.filter(asList(depends.split("[, \\[\\]]")), s -> !s.isEmpty())
 				.toArray(new String[0]);
 		enabledPref = PreferenceStore.Pref.b(className + "_enabled",
