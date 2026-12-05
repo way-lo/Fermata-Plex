@@ -30,7 +30,15 @@ include ':fermata'
 include ':utils'
 project(':utils').projectDir = file('depends/utils')
 
+// Modules left out of the build. Default: on-device subtitle generation (whisper) and
+// subtitle translation (opusmt, mlkit), which together are ~65 MB of native libraries.
+// Override with -PEXCLUDE_MODULES=a,b (or an empty value to build everything).
+def excludeProp = gradle.startParameter.projectProperties.get('EXCLUDE_MODULES')
+gradle.ext.excludedModules = ((excludeProp != null) ? excludeProp : 'whisper,opusmt,mlkit')
+        .split(',').collect { it.trim() }.findAll { !it.isEmpty() }
+
 file('modules').eachDir {
+    if (gradle.ext.excludedModules.contains(it.name)) return
     def name = ':' + it.name
     gradle.ext.modules.add(name)
     include name

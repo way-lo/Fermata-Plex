@@ -86,6 +86,8 @@ NO_GS=true ./gradlew :fermata:packageAutoReleaseUniversalApk \
   -PABI=arm64-v8a -PAPP_ID_SFX=.plex -Pfree=true
 ```
 
+**Left out of the build:** on-device subtitle generation (Whisper) and subtitle translation (Opus-MT, ML Kit). That cuts about 65 MB from the APK. Pass `-PEXCLUDE_MODULES=` (empty) to build them back in, or name your own comma-separated list of modules to skip.
+
 **Where the code lives:**
 - Plex add-on: `modules/plex/`
 - Android Auto screens: `fermata/src/auto/.../auto/PlayFsService.java` and `SurfaceCard.java`

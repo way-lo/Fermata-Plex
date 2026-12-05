@@ -21,13 +21,17 @@ ext {
                     name       : 'translate',
                     icon       : 'translate',
                     class      : 'me.aap.fermatamodfs.auto.dear.google.why.bingo2.fs.addon.TranslateAddon',
-                    hasSettings: false
+                    hasSettings: false,
+                    // Off: the translation modules (opusmt, mlkit) are excluded in settings.gradle.
+                    enabled    : false
             ],
             [
                     name   : 'subgen',
                     icon   : 'subgen',
                     class  : 'me.aap.fermatamodfs.auto.dear.google.why.bingo2.fs.addon.SubGenAddon',
-                    depends: 'exoplayer,translate'
+                    depends: 'exoplayer,translate',
+                    // Off: the subtitle generation module (whisper) is excluded in settings.gradle.
+                    enabled: false
             ],
     ]
 }
