@@ -452,10 +452,9 @@ public class MainActivityDelegate extends ActivityDelegate
 	}
 
 	private void checkUpdates() {
-		if (!AUTO) return;
-		if (getAppActivity() instanceof MainActivity a) a.uninstallControl().thenRun(() -> {
-			if (getPrefs().getCheckUpdatesPref()) a.checkUpdates();
-		});
+		// Disabled: the startup update check queried upstream Fermata (AndreyPavlenko/Fermata)
+		// and offered to install its APK, which is a different app (other package and signature).
+		// Fermata Plex updates are installed with UnknownAuto from the Fermata-Plex releases.
 	}
 
 	@Override
