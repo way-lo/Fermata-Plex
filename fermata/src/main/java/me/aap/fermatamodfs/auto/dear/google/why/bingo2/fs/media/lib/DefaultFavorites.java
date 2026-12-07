@@ -113,7 +113,7 @@ class DefaultFavorites extends ItemContainer<PlayableItem> implements Favorites,
 
 	@Override
 	protected void saveChildren(List<PlayableItem> children) {
-		setFavoritesPref(mapToArray(children, PlayableItem::getOrigId, String[]::new));
+		setFavoritesPref(withUnresolved(mapToArray(children, PlayableItem::getOrigId, String[]::new)));
 	}
 
 	@Override

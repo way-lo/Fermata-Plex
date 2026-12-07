@@ -223,6 +223,6 @@ public class TvRootItem extends ItemContainer<TvM3uItem> implements TvItem {
 	}
 
 	private int toSourceId(String id) {
-		return Integer.parseInt(id.substring(6));
+		return Integer.parseInt(id.substring(id.indexOf(':') + 1));
 	}
 }

@@ -11,7 +11,9 @@ import androidx.annotation.Nullable;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 
@@ -31,6 +33,9 @@ import me.aap.utils.vfs.VirtualResource;
  * @author Andrey Pavlenko
  */
 public abstract class ItemContainer<C extends Item> extends BrowsableItemBase {
+	// Stored ids that could not be resolved on the last load. They are written back on every
+	// save so that adding/removing an item never wipes entries that simply failed to load.
+	private final Set<String> unresolvedIds = new LinkedHashSet<>();
 
 	protected ItemContainer(String id, @Nullable BrowsableItem parent, @Nullable VirtualResource file) {
 		super(id, parent, file);
@@ -67,6 +72,7 @@ public abstract class ItemContainer<C extends Item> extends BrowsableItemBase {
 																									boolean retryIfEmpty) {
 		MediaLib lib = getLib();
 		List<Item> children = new ArrayList<>(ids.length);
+		List<String> unresolved = new ArrayList<>();
 		// Keep unresolved ids — cold-start races (radio/TV M3U still loading) must not wipe lists.
 		String[] nextIds = Arrays.copyOf(ids, ids.length);
 		AtomicBoolean changed = new AtomicBoolean();
@@ -76,6 +82,9 @@ public abstract class ItemContainer<C extends Item> extends BrowsableItemBase {
 			return resolveChild(lib, id).map(resolved -> {
 				if (resolved == null) {
 					Log.w("Unresolved container item (kept): ", id);
+					synchronized (unresolved) {
+						unresolved.add(id);
+					}
 					return null;
 				}
 				children.add(resolved.child);
@@ -89,6 +98,10 @@ public abstract class ItemContainer<C extends Item> extends BrowsableItemBase {
 		}, ids).main().then(v -> {
 			if (retryIfEmpty && children.isEmpty() && (ids.length > 0)) {
 				return loadChildren(prefs, idsPref, ids, false);
+			}
+			synchronized (unresolvedIds) {
+				unresolvedIds.clear();
+				unresolvedIds.addAll(unresolved);
 			}
 			if (changed.get()) {
 				prefs.applyStringArrayPref(idsPref, nextIds);
@@ -122,6 +135,16 @@ public abstract class ItemContainer<C extends Item> extends BrowsableItemBase {
 				return null;
 			}
 		});
+	}
+
+	/** Appends ids that were stored but could not be resolved, so a save keeps them. */
+	protected String[] withUnresolved(String[] ids) {
+		synchronized (unresolvedIds) {
+			if (unresolvedIds.isEmpty()) return ids;
+			Set<String> all = new LinkedHashSet<>(Arrays.asList(ids));
+			all.addAll(unresolvedIds);
+			return all.toArray(new String[0]);
+		}
 	}
 
 	public FutureSupplier<Void> addItem(C item) {

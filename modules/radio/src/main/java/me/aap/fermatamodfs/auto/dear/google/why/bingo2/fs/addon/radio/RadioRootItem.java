@@ -217,6 +217,7 @@ public class RadioRootItem extends ItemContainer<RadioM3uItem> implements RadioI
 	}
 
 	private int toSourceId(String id) {
-		return Integer.parseInt(id.substring(8));
+		// "radiom3u:N" — take everything after the colon (substring(8) left ":N" and threw).
+		return Integer.parseInt(id.substring(id.indexOf(':') + 1));
 	}
 }

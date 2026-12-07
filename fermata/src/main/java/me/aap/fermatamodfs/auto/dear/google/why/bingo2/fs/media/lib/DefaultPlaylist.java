@@ -118,7 +118,7 @@ class DefaultPlaylist extends ItemContainer<PlayableItem> implements Playlist, P
 
 	@Override
 	protected void saveChildren(List<PlayableItem> children) {
-		setPlaylistItemsPref(mapToArray(children, PlayableItem::getOrigId, String[]::new));
+		setPlaylistItemsPref(withUnresolved(mapToArray(children, PlayableItem::getOrigId, String[]::new)));
 	}
 
 	@Override
