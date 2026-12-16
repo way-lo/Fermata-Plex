@@ -189,17 +189,26 @@ public class PlayFsService extends CarAppService {
 			from.getScreenManager().push(new PlayScreen(this));
 		}
 
-		/** Skips to the next item in the current folder; a toast if there's none. */
 		void next() {
+			skip(true);
+		}
+
+		void prev() {
+			skip(false);
+		}
+
+		/** Skips to the next/previous item in the current folder; a toast if there's none. */
+		private void skip(boolean next) {
 			MediaSessionCallback cb = cb();
 			PlayableItem cur = (cb == null) ? null : cb.getCurrentItem();
 			if (cur == null) cur = pending;
 			if ((cb == null) || (cur == null)) return;
 			PlayableItem from = cur;
 
-			cb.getNextPlayable(from).main().onCompletion((n, err) -> {
+			(next ? cb.getNextPlayable(from) : cb.getPrevPlayable(from)).main().onCompletion((n, err) -> {
 				if (n == null) {
-					CarToast.makeText(getCarContext(), R.string.fs_play_no_next, CarToast.LENGTH_SHORT).show();
+					CarToast.makeText(getCarContext(), next ? R.string.fs_play_no_next : R.string.fs_play_no_prev,
+							CarToast.LENGTH_SHORT).show();
 					return;
 				}
 				MediaSessionCallback c = cb();
@@ -957,6 +966,7 @@ public class PlayFsService extends CarAppService {
 					.addAction(button(ctx, R.drawable.stop, this::stopAndClose))
 					.build();
 			ActionStrip map = new ActionStrip.Builder()
+					.addAction(button(ctx, R.drawable.prev, s::prev))
 					.addAction(button(ctx, R.drawable.next, s::next))
 					.addAction(button(ctx, R.drawable.fs_play_scale, this::cycleScale))
 					.build();
