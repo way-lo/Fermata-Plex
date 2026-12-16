@@ -189,6 +189,37 @@ public class PlayFsService extends CarAppService {
 			from.getScreenManager().push(new PlayScreen(this));
 		}
 
+		/** Skips to the next item in the current folder; a toast if there's none. */
+		void next() {
+			MediaSessionCallback cb = cb();
+			PlayableItem cur = (cb == null) ? null : cb.getCurrentItem();
+			if (cur == null) cur = pending;
+			if ((cb == null) || (cur == null)) return;
+			PlayableItem from = cur;
+
+			cb.getNextPlayable(from).main().onCompletion((n, err) -> {
+				if (n == null) {
+					CarToast.makeText(getCarContext(), R.string.fs_play_no_next, CarToast.LENGTH_SHORT).show();
+					return;
+				}
+				MediaSessionCallback c = cb();
+				if (c == null) return;
+				failed = null;
+				pending = n;
+				detachVideo();
+				// Same path as auto-advance (build 30): stop fully, then play without a surface;
+				// updateSurface() attaches it once the Loading card proves the surface is free.
+				c.playItemFresh(n, -1);
+				updateSurface();
+			});
+		}
+
+		/** True when nothing is playing, loading or failed: e.g. the folder has finished. */
+		boolean idle() {
+			MediaSessionCallback cb = cb();
+			return (cb == null) || ((pending == null) && (failed == null) && (cb.getCurrentItem() == null));
+		}
+
 		// ---- surface ----
 
 		@Override
@@ -252,9 +283,9 @@ public class PlayFsService extends CarAppService {
 				showCard(title(failed), ctx.getString(R.string.fs_play_cant_play), null);
 			} else if ((target == null) || !target.isVideo()) {
 				if (isCurrent) pending = null;
-				boolean busy = !isCurrent || (state == PlaybackStateCompat.STATE_BUFFERING) ||
+				boolean busy = (target != null) && (!isCurrent || (state == PlaybackStateCompat.STATE_BUFFERING) ||
 						(state == PlaybackStateCompat.STATE_CONNECTING) ||
-						(state == PlaybackStateCompat.STATE_NONE);
+						(state == PlaybackStateCompat.STATE_NONE));
 				showCard(name, busy ? loading : "", null);
 			} else if (guarded) {
 				showCard(name, ctx.getString(R.string.video_disabled_while_driving), null);
@@ -811,6 +842,7 @@ public class PlayFsService extends CarAppService {
 			implements DefaultLifecycleObserver, MediaSessionCallback.Listener {
 		private final FsSession s;
 		private boolean playing;
+		private int idleToken;
 
 		PlayScreen(FsSession s) {
 			super(s.getCarContext());
@@ -846,7 +878,19 @@ public class PlayFsService extends CarAppService {
 
 		@Override
 		public void onPlaybackStateChanged(MediaSessionCallback cb, PlaybackStateCompat state) {
-			boolean p = state.getState() == PlaybackStateCompat.STATE_PLAYING;
+			int st = state.getState();
+			if ((st == PlaybackStateCompat.STATE_STOPPED) || (st == PlaybackStateCompat.STATE_NONE)) {
+				// After the last video in a folder playback just stops. Auto-advance and Next also
+				// pass through a brief stop, so check again a moment later before going back.
+				int token = ++idleToken;
+				s.handler.postDelayed(() -> {
+					if ((token == idleToken) && (s.play == this) && s.idle()) {
+						s.detachVideo();
+						getScreenManager().pop();
+					}
+				}, 1500);
+			}
+			boolean p = st == PlaybackStateCompat.STATE_PLAYING;
 			if (p != playing) {
 				playing = p;
 				invalidate();
@@ -913,6 +957,7 @@ public class PlayFsService extends CarAppService {
 					.addAction(button(ctx, R.drawable.stop, this::stopAndClose))
 					.build();
 			ActionStrip map = new ActionStrip.Builder()
+					.addAction(button(ctx, R.drawable.next, s::next))
 					.addAction(button(ctx, R.drawable.fs_play_scale, this::cycleScale))
 					.build();
 			return new NavigationTemplate.Builder().setActionStrip(controls).setMapActionStrip(map)
