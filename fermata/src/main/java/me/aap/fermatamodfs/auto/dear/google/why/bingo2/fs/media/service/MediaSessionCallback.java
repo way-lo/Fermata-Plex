@@ -680,7 +680,15 @@ public class MediaSessionCallback extends MediaSessionCompat.Callback
 		if ((eng == null) || ((i = eng.getSource()) == null)) return completedVoid();
 
 		return (next ? getNextPlayable(i) : getPrevPlayable(i)).then(this::prepareItem).then(pi -> {
-			if (pi != null) skipTo(next, pi);
+			if (pi == null) return completedVoid();
+			if ((externalSurface != null) && pi.isVideo()) {
+				// Video on the car screen: stop fully, then play without a surface (the car UI
+				// attaches it once free), as auto-advance does. A direct skip can go audio-only.
+				onStop(false);
+				playItem(pi, -1);
+			} else {
+				skipTo(next, pi);
+			}
 			return completedVoid();
 		});
 	}
@@ -1360,6 +1368,14 @@ public class MediaSessionCallback extends MediaSessionCompat.Callback
 
 	private void setPlaybackState(PlaybackStateCompat state) {
 		currentState = state;
+		int st = state.getState();
+		// stopped() deactivates the session; reactivate it whenever playback (re)starts, or
+		// hardware media buttons (steering wheel) stop reaching us after any stop -> play
+		// (auto-advance, Next/Previous). Same idea as upstream Fermata 4dde1e0.
+		if (((st == STATE_PLAYING) || (st == STATE_BUFFERING) || (st == STATE_CONNECTING)) &&
+				!session.isActive()) {
+			session.setActive(true);
+		}
 		session.setPlaybackState(state);
 		service.updateNotification(state.getState(), getCurrentItem());
 		fireBroadcastEvent(l -> l.onPlaybackStateChanged(this, state));
